@@ -8,7 +8,7 @@ import { normalizeUsage, normalizeCatalog, computeEquivalent, normalizePlan } fr
 import { priceUsage, pricingSummary, matchesWhen, weightedAverageTokenPrice } from '../lib/pricing.js';
 import { analyzeConversation, summarizeConversation, buildConversationSummary } from '../lib/conversation.js';
 import { summarizeGlobalUsage, computeTokenAvailability } from '../lib/aggregate.js';
-import { fetchUsdCny, nextBeijingRefresh, roundFxRate } from '../lib/fx.js';
+import { fetchUsdCny, nextBeijingRefresh, nextFxRetry, roundFxRate, FX_RETRY_BASE_MS, FX_RETRY_MAX_MS } from '../lib/fx.js';
 import { apply } from '../index.js';
 
 const usagePayload = { usage: {
@@ -281,6 +281,7 @@ test('summarizeConversation prices actual models, applies multipliers, and count
   assert.equal(summary.cost.pricedAttempts, 1);
   assert.equal(summary.cost.unpricedAttempts, 1);
   assert.ok(Math.abs(summary.cost.usd - 0.753) < 1e-12);
+  assert.equal(summary.cost.overridesApplied, 0);
   assert.ok(Math.abs(summary.cacheHitRate - 0.5) < 1e-12);
   assert.equal(summary.byModel.length, 2);
   const dsGroup = summary.byModel.find((group) => group.provider === 'opencode-go');
@@ -298,6 +299,7 @@ test('summarizeConversation prices actual models, applies multipliers, and count
   assert.ok(Math.abs(peak.cost.usd - 1.506) < 1e-12);
   assert.equal(peak.cost.multipliersApplied, 1);
   assert.equal(peak.byModel[0].multipliersApplied, 1);
+  assert.equal(peak.cost.overridesApplied, 0);
 
   // A chat can switch Go models mid-stream: each call uses its own request time and context tier.
   const mixedEvents = [
@@ -312,6 +314,9 @@ test('summarizeConversation prices actual models, applies multipliers, and count
   assert.equal(mixed.attempts, 2);
   assert.equal(mixed.cost.pricedAttempts, 2);
   assert.equal(mixed.cost.multipliersApplied, 1);
+  assert.equal(mixed.cost.overridesApplied, 1, 'the long-context Grok call is counted as a tier override');
+  assert.equal(mixed.byModel.find((group) => group.model === 'grok-4.7').overridesApplied, 1);
+  assert.equal(mixed.byModel.find((group) => group.model === 'deepseek-v4.1-flash').overridesApplied, 0);
   assert.ok(Math.abs(mixed.cost.usd - 0.800001) < 1e-12);
   assert.ok(Math.abs(mixed.byModel.find((group) => group.model === 'deepseek-v4.1-flash').usd - 0.3) < 1e-12);
   assert.ok(Math.abs(mixed.byModel.find((group) => group.model === 'grok-4.7').usd - 0.500001) < 1e-12);
@@ -326,6 +331,7 @@ test('summarizeConversation prices actual models, applies multipliers, and count
   assert.ok(Math.abs(fallback.cost.usd - 0.00015) < 1e-12);
   assert.deepEqual(fallback.cost.assumptions, { cacheReadAtInputRate: 1, cacheWriteAtInputRate: 1 });
   assert.deepEqual(fallback.byModel[0].assumptions, { cacheReadAtInputRate: 1, cacheWriteAtInputRate: 1 });
+  assert.equal(fallback.cost.overridesApplied, 0);
   assert.equal(fallback.cost.approximateCacheWrite, false);
 });
 
@@ -622,6 +628,21 @@ test('FX client rounds to two decimals, falls back to ECB rates and schedules Be
   assert.equal(c.code, 'fx_unavailable');
 });
 
+test('FX retry backoff starts at 30s, doubles and caps at 10m', () => {
+  const t0 = Date.parse('2026-12-21T05:00:00Z');
+  assert.equal(FX_RETRY_BASE_MS, 30000);
+  assert.equal(FX_RETRY_MAX_MS, 600000);
+  assert.equal(nextFxRetry(t0, 0), t0 + 30000);
+  assert.equal(nextFxRetry(t0, 1), t0 + 30000);
+  assert.equal(nextFxRetry(t0, 2), t0 + 60000);
+  assert.equal(nextFxRetry(t0, 3), t0 + 120000);
+  assert.equal(nextFxRetry(t0, 4), t0 + 240000);
+  assert.equal(nextFxRetry(t0, 5), t0 + 480000);
+  assert.equal(nextFxRetry(t0, 6), t0 + 600000);
+  assert.equal(nextFxRetry(t0, 99), t0 + 600000);
+  assert.ok(nextFxRetry(t0, 1) < nextBeijingRefresh(t0), 'first retry is much sooner than the next Beijing 00:01');
+});
+
 function makeHarness(options = {}) {
   let route;
   const disposers = [];
@@ -830,6 +851,77 @@ test('host refreshes FX manually, keeps the last successful rate on failure and 
     assert.equal(stale.parsed.fx.error, 'fx_unavailable');
     assert.equal(stale.parsed.fx.updatedAtMs, first.parsed.fx.updatedAtMs);
   } finally {
+    globalThis.fetch = originalFetch;
+    harness.dispose();
+  }
+});
+
+test('host retries failed FX with backoff and recovers on a normal request', async () => {
+  const originalFetch = globalThis.fetch;
+  const realDateNow = Date.now;
+  const t0 = Date.parse('2026-12-21T05:00:00Z');
+  let now = t0;
+  Date.now = () => now;
+  let fxMode = 'fail';
+  let fxAttempts = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('open.er-api.com')) {
+      fxAttempts += 1;
+      if (fxMode !== 'ok') return new Response('down', { status: 503 });
+      return new Response(JSON.stringify({ result: 'success', time_last_update_unix: 1797811351, base_code: 'USD', rates: { CNY: 6.708389 } }), { status: 200 });
+    }
+    if (u.includes('api.frankfurter.app')) return new Response('down', { status: 503 });
+    if (u.endsWith('/usage')) return new Response(JSON.stringify(usagePayload), { status: 200 });
+    if (u.endsWith('/models')) return new Response(JSON.stringify(catalogPayload), { status: 200 });
+    throw new Error('unexpected URL ' + u);
+  };
+  const harness = makeHarness({ key: 'k', config: { fxAutoRefresh: true } });
+  try {
+    // Startup fetch fails: keep CNY unavailable, but schedule a short retry instead of waiting until 00:01.
+    const first = await callRoute(harness.getRoute(), 'GET', '/opencode-go-credit.json?plan=go&model=deepseek-v4.1-flash');
+    assert.equal(first.parsed.fx.ok, false);
+    assert.equal(first.parsed.fx.error, 'fx_unavailable');
+    assert.equal(first.parsed.fx.nextRefreshAtMs, t0 + 30000);
+    assert.equal(fxAttempts, 1);
+
+    // A normal poll before the retry deadline must not hammer the FX providers.
+    fxMode = 'ok';
+    now = t0 + 10000;
+    const beforeRetry = await callRoute(harness.getRoute(), 'GET', '/opencode-go-credit.json?plan=go&model=deepseek-v4.1-flash');
+    assert.equal(beforeRetry.parsed.fx.ok, false);
+    assert.equal(fxAttempts, 1);
+
+    // The next failure doubles the delay: 30s -> 60s.
+    fxMode = 'fail';
+    now = t0 + 30000;
+    const second = await callRoute(harness.getRoute(), 'GET', '/opencode-go-credit.json?plan=go&model=deepseek-v4.1-flash');
+    assert.equal(second.parsed.fx.ok, false);
+    assert.equal(second.parsed.fx.error, 'fx_unavailable');
+    assert.equal(second.parsed.fx.nextRefreshAtMs, now + 60000);
+    assert.equal(fxAttempts, 2);
+
+    // Once the provider recovers, an ordinary poll at the retry deadline restores CNY and resets the daily schedule.
+    fxMode = 'ok';
+    now = second.parsed.fx.nextRefreshAtMs;
+    const recovered = await callRoute(harness.getRoute(), 'GET', '/opencode-go-credit.json?plan=go&model=deepseek-v4.1-flash');
+    assert.equal(recovered.parsed.fx.ok, true);
+    assert.equal(recovered.parsed.fx.rate, 6.71);
+    assert.equal(recovered.parsed.fx.error, null);
+    assert.equal(recovered.parsed.fx.nextRefreshAtMs, nextBeijingRefresh(now));
+    assert.ok(recovered.parsed.fx.nextRefreshAtMs > now + 3600000);
+    assert.equal(fxAttempts, 3);
+
+    // A later outage keeps the last good rate and starts backoff again from 30s (failure count was reset).
+    fxMode = 'fail';
+    now += 1000;
+    const stale = await callRoute(harness.getRoute(), 'GET', '/opencode-go-credit.json?plan=go&model=deepseek-v4.1-flash&fxRefresh=1');
+    assert.equal(stale.parsed.fx.ok, true);
+    assert.equal(stale.parsed.fx.rate, 6.71);
+    assert.equal(stale.parsed.fx.error, 'fx_unavailable');
+    assert.equal(stale.parsed.fx.nextRefreshAtMs, now + 30000);
+  } finally {
+    Date.now = realDateNow;
     globalThis.fetch = originalFetch;
     harness.dispose();
   }
