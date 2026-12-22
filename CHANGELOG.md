@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 — 2026-12-22
+
+### Fixed
+
+- Selecting CNY now converts **every monetary value shown in the detail card**, instead of only the dock and window totals. This covers remaining amounts and window allowances, the pricing-model title (`CNY / 1M tokens`) and its input / cache-read / cache-write / output rates, this chat's list-price estimate and per-model costs, the usable-token weighted average, and every per-model historical weighted average.
+- Per-model weighted averages in **Settings → Session token statistics** follow the selected currency too.
+- CNY values use `￥` consistently and are never mixed with `$`. If CNY is selected while no exchange rate is available, monetary values show `—` with a notice instead of falling back to USD.
+- CNY display only: the USD catalogue prices, quota formulas and token quantities are unchanged; converted per-1M-token rates and estimates are rounded from the daily rate for display.
+- Added a rendered detail-card regression test that checks every CNY / USD value and the missing-rate state. Test suite: 35 passing.
+
 ## 1.0.0 — 2026-12-22
 
 First public release.
