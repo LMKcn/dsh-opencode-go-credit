@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.4 — 2026-12-22
+
+### Fixed
+
+- Failed USD→CNY fetches no longer leave CNY amounts blank until the next 00:01 Beijing refresh. The Host now retries with bounded backoff (30s, 60s, 2m, 4m, 8m, then every 10m), keeps the last good rate on later failures, and restores the daily schedule after success.
+- Selecting CNY for the quota view or current-chat cost now triggers one immediate refresh; the one-shot guard waits for the first payload and resets when the currency/display changes, so a failed attempt does not loop. If the rate is still unavailable, the current-chat dock says so instead of showing an unexplained dash.
+- Manual FX refresh now immediately re-reads the other mounted views (dock and Settings), so a refreshed rate propagates without waiting for the next 20s poll.
+- The FX settings note and unavailable-rate message now explain the automatic retry behavior.
+- The current-chat cost breakdown now states how many priced requests hit a peak time multiplier (or that none did) and how many were priced at a long-context tier, making the per-request model, time and context rules visible in the detail card.
+- The expanded detail card is more compact: at most 400px wide and 560px tall with tighter spacing. Content that no longer fits scrolls vertically inside the card instead of stretching across most of the window.
+- Tests: 38 passing.
+
 ## 1.0.3 — 2026-12-22
 
 ### Fixed

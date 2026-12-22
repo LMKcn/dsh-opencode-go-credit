@@ -113,8 +113,10 @@ window.__ModuleLoader__.load({
         'panel.attempts': '{n} model calls',
         'panel.cacheHitRate': 'Cache hit rate {percent}%',
         'panel.estimatedCost': 'List-price estimate',
-        'panel.costNote': 'Estimated per call from the model priced at request time, including cache buckets, output, catalogue time multipliers and long-context tiers.',
+        'panel.costNote': 'Estimated per call from the actual model used, current Go catalogue rates, cache buckets, output, and the request\'s time multiplier and input-context tier. Historical base-price versions cannot be reconstructed.',
         'panel.costPeak': '{n} calls applied a time-of-day multiplier.',
+        'panel.costNoPeak': 'No priced call matched a peak time multiplier; all used the base time rate.',
+        'panel.costTier': '{n} calls were priced at a long-context tier.',
         'panel.costCacheWriteApprox': 'Cache-write TTL buckets were not reported; the lowest catalogue cache-write rate was used.',
         'panel.costAssumedRead': '{n} calls had no catalogue cache-read rate; the ordinary input price was used.',
         'panel.costAssumedWrite': '{n} calls had no catalogue cache-write rate; the ordinary input price was used.',
@@ -153,7 +155,7 @@ window.__ModuleLoader__.load({
         'settings.conversationCurrencyDesc': 'Only affects the current-chat dock figure. CNY uses the same USD→CNY rate and automatic/manual refresh controls below.',
         'settings.currencyLabel': 'Currency',
         'settings.currencyDesc': 'Applies to quota amounts, the detail card (window allowances, Go rates per 1M tokens, list-price estimates and weighted averages) and session statistics. The current-chat dock figure has a separate currency setting. OpenCode prices are in USD; CNY values use the daily USD→CNY rate below.',
-        'panel.fxUnavailable': 'CNY is selected, but no exchange rate is available yet. Monetary values stay hidden instead of falling back to USD; refresh the rate in Settings.',
+        'panel.fxUnavailable': 'CNY is selected, but no exchange rate is available yet. Monetary values stay hidden instead of falling back to USD; retrying automatically — you can also refresh in Settings.',
         'settings.currencyUsd': '＄USD',
         'settings.currencyCny': '￥CNY',
         'settings.planLabel': 'Membership plan',
@@ -191,7 +193,7 @@ window.__ModuleLoader__.load({
         'notice.deletedBody': 'Historical token statistics for {models} were deleted. New usage accumulates again from zero. DSH session logs were not modified.',
         'notice.ack': 'Got it',
         'fx.title': 'USD → CNY rate',
-        'fx.desc': 'Refreshes when DSH starts and daily at 00:01 Beijing time. You can also refresh manually.',
+        'fx.desc': 'Refreshes when DSH starts and daily at 00:01 Beijing time; failed fetches retry automatically with backoff. You can also refresh manually.',
         'fx.rate': '1 USD = {rate} CNY',
         'fx.updated': 'Fetched at {time} (Beijing)',
         'fx.rateDate': 'Rate date {date}',
@@ -253,7 +255,7 @@ window.__ModuleLoader__.load({
         'tool.cost': '本对话按标价折算 {cost}',
         'tool.chatTokens': '本对话 {amount} tokens',
         'tool.chatCost': '本对话 {amount}',
-        'tool.chatFxUnavailable': '本对话 — · 人民币汇率未就绪',
+        'tool.chatFxUnavailable': '本对话 — · 汇率暂不可用',
         'tool.remaining': '{win}等效剩余充值金额 {amount}',
         'tool.free': '{plan} 免费模型，不折算套餐额度',
         'tool.hint': '点击查看三个窗口、费用与全部会话用量明细',
@@ -316,8 +318,10 @@ window.__ModuleLoader__.load({
         'panel.attempts': '{n} 次模型调用',
         'panel.cacheHitRate': '缓存命中率 {percent}%',
         'panel.estimatedCost': '标价折算',
-        'panel.costNote': '按请求发生时实际所用的模型价目逐次估算，计入缓存桶、输出、目录中的时段倍率与长上下文档位。',
+        'panel.costNote': '按每条请求实际使用的模型，套用当前 Go 目录价目，并计入缓存桶、输出、请求时段倍率与输入上下文档位逐次估算；目录不保留历史基础价版本，无法还原已追溯修改的旧价。',
         'panel.costPeak': '其中 {n} 次请求适用时段倍率。',
+        'panel.costNoPeak': '已计价请求均未命中峰时倍率，全部按基础时段价计。',
+        'panel.costTier': '其中 {n} 次请求按长上下文档位计价。',
         'panel.costCacheWriteApprox': '接口未给出缓存写入的 TTL 分桶，金额按目录中最低缓存写价估算。',
         'panel.costAssumedRead': '有 {n} 次请求的目录缺少缓存读单价，按普通输入价估算。',
         'panel.costAssumedWrite': '有 {n} 次请求的目录缺少缓存写单价，按普通输入价估算。',
@@ -356,7 +360,7 @@ window.__ModuleLoader__.load({
         'settings.conversationCurrencyDesc': '仅影响本对话底栏金额；人民币使用同一 USD→CNY 汇率，并由下方自动/手动刷新设置更新。',
         'settings.currencyLabel': '显示货币',
         'settings.currencyDesc': '作用于额度金额、详情卡（窗口额度、Go 每 1M tokens 价目、标价折算与加权均价）以及会话统计。本对话底栏金额有独立币种设置。OpenCode 报价以美元计；人民币按下方每日 USD→CNY 汇率换算。',
-        'panel.fxUnavailable': '当前已选人民币，但尚未取得可用汇率。货币数值暂以 — 显示，不会回退为美元；请在设置中刷新汇率。',
+        'panel.fxUnavailable': '当前已选人民币，但尚未取得可用汇率。货币数值暂以 — 显示，不会回退为美元；正在自动重试，也可在设置中刷新汇率。',
         'settings.currencyUsd': '＄美元',
         'settings.currencyCny': '￥人民币',
         'settings.planLabel': '会员套餐',
@@ -394,14 +398,14 @@ window.__ModuleLoader__.load({
         'notice.deletedBody': '{models} 的历史 token 统计已删除，之后的新用量会从零重新累计。DSH 原始会话日志未被修改。',
         'notice.ack': '知道了',
         'fx.title': '美元兑人民币汇率',
-        'fx.desc': 'DSH 启动时和北京时间每天 00:01 自动刷新，也可以立即手动刷新。',
+        'fx.desc': 'DSH 启动时和北京时间每天 00:01 自动刷新；抓取失败会按退避自动重试，也可以立即手动刷新。',
         'fx.rate': '1 USD = {rate} CNY',
         'fx.updated': '刷新于 {time}（北京时间）',
         'fx.rateDate': '汇率日期 {date}',
         'fx.source': '来源：{source}',
         'fx.refresh': '刷新汇率',
         'fx.refreshing': '刷新中…',
-        'fx.notReady': '尚未取得汇率，人民币暂不可用，请手动刷新。',
+        'fx.notReady': '尚未取得汇率，人民币暂不可用，正在自动重试；也可以手动刷新。',
         'fx.failed': '本次刷新失败，仍在使用上次成功汇率。',
         'fx.failedNone': '本次刷新失败，请稍后手动重试。',
         'fx.source.exchangerate-api': 'ExchangeRate-API',
@@ -649,14 +653,25 @@ window.__ModuleLoader__.load({
       }, 0);
     }
 
-    function needsConversationFx(prefs, fx) {
-      return prefs?.conversationDisplay === 'cost'
-        && prefs?.conversationCurrency === 'cny'
-        && !(fx?.ok === true && Number.isFinite(fx.rate) && fx.rate > 0);
+    function hasUsableFx(fx) {
+      return fx?.ok === true && Number.isFinite(fx.rate) && fx.rate > 0;
     }
 
-    function shouldRefreshConversationFx(prefs, fx, busy, lastRequestKey, requestKey) {
-      return needsConversationFx(prefs, fx) && busy !== true && lastRequestKey !== requestKey;
+    /** Whether any CNY amount on this page needs a usable FX rate. */
+    function needsFx(prefs, fx) {
+      const quotaCny = prefs?.currency === 'cny';
+      const conversationCny = prefs?.conversationDisplay === 'cost' && prefs?.conversationCurrency === 'cny';
+      return (quotaCny || conversationCny) && !hasUsableFx(fx);
+    }
+
+    /** Only the current-chat label needs to distinguish a missing rate from an unpriced chat. */
+    function needsConversationFx(prefs, fx) {
+      return prefs?.conversationDisplay === 'cost' && prefs?.conversationCurrency === 'cny' && !hasUsableFx(fx);
+    }
+
+    /** One refresh per display/session; if it fails, the Host keeps retrying with bounded backoff. */
+    function shouldRefreshFx(needsRefresh, busy, lastRequestKey, requestKey) {
+      return needsRefresh === true && busy !== true && lastRequestKey !== requestKey;
     }
 
     function conversationUsageLabel(conversation, prefs, fx, t, loading = false) {
@@ -760,6 +775,7 @@ window.__ModuleLoader__.load({
       const tokensRevision = options.tokensRevision ?? '';
       const [state, setState] = React.useState({ key: null, data: null, error: null, busy: false });
       const loadRef = React.useRef(null);
+      const notifyOthersRef = React.useRef(null);
       React.useEffect(() => {
         let alive = true;
         let controller = null;
@@ -783,6 +799,7 @@ window.__ModuleLoader__.load({
             }
             if (Number.isFinite(payload.now)) clockOffsetMs = payload.now - Date.now();
             setState({ key, data: payload, error: null, busy: false });
+            return payload;
           } catch (error) {
             if (!alive || controller !== ctrl) return;
             const code = error?.name === 'AbortError' ? 'timeout' : (error?.code ?? 'host_unreachable');
@@ -794,6 +811,8 @@ window.__ModuleLoader__.load({
         };
         loadRef.current = load;
         const onExternalChange = () => { void load(false); };
+        const notifyOthers = () => { for (const reload of [...dataReloaders]) if (reload !== onExternalChange) reload(); };
+        notifyOthersRef.current = notifyOthers;
         dataReloaders.add(onExternalChange);
         void load(false);
         const timer = setInterval(() => { if (!document.hidden) void load(false); }, POLL_MS);
@@ -806,9 +825,14 @@ window.__ModuleLoader__.load({
           document.removeEventListener('visibilitychange', onVisible);
           if (controller !== null) controller.abort();
           if (loadRef.current === load) loadRef.current = null;
+          if (notifyOthersRef.current === notifyOthers) notifyOthersRef.current = null;
         };
       }, [key, tokensRevision]);
-      const refresh = React.useCallback(() => { void loadRef.current?.(true); }, []);
+      const refresh = React.useCallback(async () => {
+        const data = await loadRef.current?.(true);
+        if (data) notifyOthersRef.current?.();
+        return data ?? null;
+      }, []);
       const mutate = React.useCallback(async (action, payload = {}) => {
         setState((prev) => prev.key === key ? { ...prev, busy: true, error: null } : prev);
         try {
@@ -1320,6 +1344,8 @@ window.__ModuleLoader__.load({
         }
         if (conv.cost.unpricedAttempts > 0) chat.push(h('div', { key: 'unpriced', className: 'ogce_note' }, t('panel.costUnpriced', { n: conv.cost.unpricedAttempts })));
         if (conv.cost.multipliersApplied > 0) chat.push(h('div', { key: 'peak', className: 'ogce_note' }, t('panel.costPeak', { n: conv.cost.multipliersApplied })));
+        else if (conv.cost.pricedAttempts > 0) chat.push(h('div', { key: 'noPeak', className: 'ogce_note' }, t('panel.costNoPeak')));
+        if ((conv.cost.overridesApplied ?? 0) > 0) chat.push(h('div', { key: 'tier', className: 'ogce_note' }, t('panel.costTier', { n: conv.cost.overridesApplied })));
         if (conv.cost.approximateCacheWrite) chat.push(h('div', { key: 'approx', className: 'ogce_note' }, t('panel.costCacheWriteApprox')));
         if ((conv.cost.assumptions?.cacheReadAtInputRate ?? 0) > 0) chat.push(h('div', { key: 'assumedRead', className: 'ogce_note' }, t('panel.costAssumedRead', { n: conv.cost.assumptions.cacheReadAtInputRate })));
         if ((conv.cost.assumptions?.cacheWriteAtInputRate ?? 0) > 0) chat.push(h('div', { key: 'assumedWrite', className: 'ogce_note' }, t('panel.costAssumedWrite', { n: conv.cost.assumptions.cacheWriteAtInputRate })));
@@ -1435,15 +1461,15 @@ window.__ModuleLoader__.load({
       const { data, error, busy, refresh, mutate } = useCreditData({
         sessionId: props.sessionId, plan: currentPrefs.plan, model: requestedModel, contextTokens, tokensRevision,
       });
-      const conversationFxRefreshKey = String(props.sessionId ?? '');
-      const conversationFxRefreshRequested = React.useRef(null);
-      const needsConversationRate = needsConversationFx(currentPrefs, data?.fx);
+      const fxRefreshKey = [props.sessionId ?? '', currentPrefs.currency, currentPrefs.conversationDisplay, currentPrefs.conversationCurrency].join('|');
+      const fxRefreshRequested = React.useRef(null);
+      const fxNeedsRefresh = data !== null && data !== undefined && needsFx(currentPrefs, data.fx);
       React.useEffect(() => {
-        if (!needsConversationRate) { conversationFxRefreshRequested.current = null; return; }
-        if (!shouldRefreshConversationFx(currentPrefs, data?.fx, busy, conversationFxRefreshRequested.current, conversationFxRefreshKey)) return;
-        conversationFxRefreshRequested.current = conversationFxRefreshKey;
+        if (!fxNeedsRefresh) { fxRefreshRequested.current = null; return; }
+        if (!shouldRefreshFx(fxNeedsRefresh, busy, fxRefreshRequested.current, fxRefreshKey)) return;
+        fxRefreshRequested.current = fxRefreshKey;
         void refresh();
-      }, [needsConversationRate, busy, conversationFxRefreshKey, refresh]);
+      }, [fxNeedsRefresh, busy, fxRefreshKey, refresh]);
       const notices = Array.isArray(data?.notices) ? data.notices : [];
       const notice = notices[0] ?? null;
       const ackNotice = () => { if (notice !== null && busy !== true) void mutate('ackNotice', { id: notice.id }); };
@@ -1622,9 +1648,9 @@ window.__ModuleLoader__.load({
   box-sizing:border-box;
   width:max-content;
   min-width:min(320px,var(--ogce-available-width));
-  max-width:min(456px,var(--ogce-available-width));
-  max-height:calc(var(--ogce-viewport-bottom) - max(var(--ogce-viewport-top),var(--dsh-frame-overlay-top,0px)));
-  padding:clamp(10px,calc(var(--ogce-available-width) / 28),16px);
+  max-width:min(400px,var(--ogce-available-width));
+  max-height:min(560px,calc(var(--ogce-viewport-bottom) - max(var(--ogce-viewport-top),var(--dsh-frame-overlay-top,0px))));
+  padding:clamp(10px,calc(var(--ogce-available-width) / 30),14px);
   border:0;
   border-radius:var(--dsw-radius-lg);
   background:var(--dsw-specific-menu);
@@ -1634,7 +1660,9 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-secondary);
   font-size:12px;
   line-height:18px;
-  overflow:auto;
+  overflow-y:auto;
+  overflow-x:hidden;
+  scrollbar-width:thin;
   overflow-wrap:anywhere;
   overscroll-behavior:contain;
   visibility:hidden;
@@ -1647,7 +1675,7 @@ window.__ModuleLoader__.load({
 .ogce_planBadge{flex:none;padding:1px 7px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:18px;font-weight:500;}
 .ogce_rule{border-top:1px solid var(--dsw-alias-border-l2);margin:8px 0 10px;}
 .ogce_panel_status{color:var(--dsw-alias-label-secondary);}
-.ogce_section + .ogce_section{border-top:1px solid var(--dsw-alias-border-l2);margin-top:12px;padding-top:12px;}
+.ogce_section + .ogce_section{border-top:1px solid var(--dsw-alias-border-l2);margin-top:10px;padding-top:10px;}
 .ogce_secHead{align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;display:flex;margin-bottom:4px;}
 .ogce_secTitle{font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary);}
 .ogce_secMeta{font-size:11px;line-height:17px;color:var(--dsw-alias-label-tertiary);text-align:right;min-width:0;}
@@ -1669,30 +1697,30 @@ window.__ModuleLoader__.load({
 .ogce_meterFill[data-tone=warn]{background:var(--dsw-alias-state-warn-primary);}
 .ogce_meterFill[data-tone=danger]{background:var(--dsw-alias-state-error-primary);}
 .ogce_meterMeta{display:flex;flex-wrap:wrap;gap:1px 10px;margin-top:3px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;}
-.ogce_price{margin-top:10px;padding:9px 10px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);border:0.5px solid var(--dsw-alias-border-l2);}
+.ogce_price{margin-top:8px;padding:8px 9px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);border:0.5px solid var(--dsw-alias-border-l2);}
 .ogce_priceTitle{font-size:11px;line-height:17px;font-weight:500;color:var(--dsw-alias-label-secondary);margin-bottom:5px;}
 .ogce_priceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px;}
 .ogce_priceCell{display:flex;flex-direction:column;gap:1px;min-width:0;}
 .ogce_priceKey{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;}
 .ogce_priceVal{color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;font-weight:500;font-variant-numeric:tabular-nums;}
 .ogce_priceFoot{margin-top:6px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;}
-.ogce_stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;}
-.ogce_stat{display:flex;flex-direction:column;gap:1px;padding:6px 9px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);border:0.5px solid var(--dsw-alias-border-l2);min-width:0;}
+.ogce_stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px;}
+.ogce_stat{display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);border:0.5px solid var(--dsw-alias-border-l2);min-width:0;}
 .ogce_statLabel{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;}
 .ogce_statValue{color:var(--dsw-alias-label-primary);font-size:15px;line-height:21px;font-weight:600;font-variant-numeric:tabular-nums;}
 .ogce_costLine{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;margin-top:8px;}
 .ogce_costLabel{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;}
 .ogce_costValue{color:var(--dsw-alias-label-primary);font-size:14px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums;}
 .ogce_hit{margin-top:2px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;}
-.ogce_models{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
-.ogce_modelRow{padding-top:6px;border-top:0.5px solid var(--dsw-alias-border-l2);min-width:0;}
+.ogce_models{display:flex;flex-direction:column;gap:5px;margin-top:6px;}
+.ogce_modelRow{padding-top:5px;border-top:0.5px solid var(--dsw-alias-border-l2);min-width:0;}
 .ogce_modelTop{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
 .ogce_modelName{font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary);min-width:0;}
 .ogce_modelUsd{flex:none;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;}
 .ogce_modelMeta{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;}
 .ogce_modelRoute{color:var(--dsw-alias-label-caption);font-size:11px;line-height:17px;}
 .ogce_panel_warn{margin-top:10px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-state-warn-label);font-size:11px;line-height:17px;}
-.ogce_footer{align-items:flex-end;flex-wrap:wrap;gap:6px 8px;border-top:1px solid var(--dsw-alias-border-l2);margin-top:12px;padding-top:8px;display:flex;}
+.ogce_footer{align-items:flex-end;flex-wrap:wrap;gap:6px 8px;border-top:1px solid var(--dsw-alias-border-l2);margin-top:10px;padding-top:7px;display:flex;}
 .ogce_footerInfo{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;}
 .ogce_footerSource,.ogce_footerUpdated{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;}
 .ogce_footerUpdated{font-variant-numeric:tabular-nums;}
@@ -1823,7 +1851,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots'], apply,
-      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, needsConversationFx, shouldRefreshConversationFx, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
+      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, hasUsableFx, needsFx, needsConversationFx, shouldRefreshFx, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
     };
   },
 });

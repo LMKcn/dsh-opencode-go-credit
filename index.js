@@ -15,7 +15,7 @@ import { normalizeUsage, normalizeCatalog, computeEquivalent, normalizePlan } fr
 import { pricingSummary } from './lib/pricing.js';
 import { analyzeConversation, buildConversationSummary } from './lib/conversation.js';
 import { summarizeGlobalUsage, computeTokenAvailability, summarizeRawModels, subtractBaseline, modelKey } from './lib/aggregate.js';
-import { fetchUsdCny, nextBeijingRefresh } from './lib/fx.js';
+import { fetchUsdCny, nextBeijingRefresh, nextFxRetry } from './lib/fx.js';
 
 const ROUTE_PATH = '/opencode-go-credit.json';
 const DEFAULT_PROVIDER = 'opencode-go';
@@ -119,10 +119,11 @@ export function apply(ctx, config) {
   let nextRefreshAt = 0;
   let inflight;
 
-  // ---- USD→CNY daily rate: fetched at Host startup and every 00:01 Beijing time ----
+  // ---- USD→CNY daily rate: fetched at Host startup and every 00:01 Beijing time; failures retry with bounded backoff ----
   const fxAutoRefresh = settings.fxAutoRefresh !== false;
   let disposed = false;
   let fxGeneration = 0;
+  let fxFailureCount = 0;
   let fxTimer;
   let fxInflight;
   let fx = { ok: false, rate: null, source: null, sourceLabel: null, rateDate: null, publisherUpdatedAt: null, fetchedAtMs: 0, lastAttemptAt: 0, nextRefreshAt: 0, error: null };
@@ -135,12 +136,14 @@ export function apply(ctx, config) {
       const result = await fetchUsdCny(fetch);
       if (disposed || generation !== fxGeneration) return fx;
       const attemptAt = Date.now();
-      const nextRefreshAtMs = nextBeijingRefresh(attemptAt);
       if (result.ok) {
-        fx = { ok: true, rate: result.rate, source: result.source, sourceLabel: result.sourceLabel, rateDate: result.rateDate, publisherUpdatedAt: result.publisherUpdatedAt, fetchedAtMs: attemptAt, lastAttemptAt: attemptAt, nextRefreshAt: nextRefreshAtMs, error: null };
+        fxFailureCount = 0;
+        fx = { ok: true, rate: result.rate, source: result.source, sourceLabel: result.sourceLabel, rateDate: result.rateDate, publisherUpdatedAt: result.publisherUpdatedAt, fetchedAtMs: attemptAt, lastAttemptAt: attemptAt, nextRefreshAt: nextBeijingRefresh(attemptAt), error: null };
       } else {
+        fxFailureCount += 1;
         // Keep the last successful rate; `ok` means a usable rate exists, `error` flags staleness.
-        fx = { ...fx, ok: fx.rate !== null, error: result.code ?? 'fx_unavailable', lastAttemptAt: attemptAt, nextRefreshAt: nextRefreshAtMs };
+        // A transient outage must not leave CNY blank until the next 00:01 Beijing refresh.
+        fx = { ...fx, ok: fx.rate !== null, error: result.code ?? 'fx_unavailable', lastAttemptAt: attemptAt, nextRefreshAt: nextFxRetry(attemptAt, fxFailureCount) };
       }
       return fx;
     })().finally(() => { fxInflight = undefined; });
