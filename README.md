@@ -15,7 +15,7 @@ A DeepSeek Harness (DSH) plugin that puts a live three-window quota meter under 
 | Feature | What it does |
 |---|---|
 | **Usable-token forecast** | Turns each window's remaining Go credit into an estimated token budget (`K / M / G`) using the selected model's own cache-hit / non-cached-input / output mix, current Go rate card, active peak multiplier and next-request context tier. |
-| **Quota currency conversion** | Shows remaining / total equivalent value in USD, or CNY using a daily USD→CNY rate refreshed at startup and 00:01 Beijing time. Formula: model monthly Go allowance × window share × (1 − used%). |
+| **Quota currency conversion** | Shows remaining / total equivalent value in USD, or CNY using a daily USD→CNY rate refreshed at startup and 00:01 Beijing time. The selected currency applies to **every money value**, including detail-card rates, estimates and weighted averages. Formula: model monthly Go allowance × window share × (1 − used%). |
 | **Three views in the dock** | Remaining/total amount, used percentages, or forecast usable tokens. At most one quiet line under the composer. |
 | **Per-model token accounting** | Scans local DSH sessions incrementally, groups paid `opencode-go` usage by provider + model, and shows calls, total tokens, cache/non-cache/output shares and historical weighted average. |
 | **User-controlled statistics** | In Settings, exclude a model from all-model totals, or manually delete its accumulated statistics (with confirmation). Retired/updated models are kept by default, marked **Offline** in red, and announced with a one-time popup. |
@@ -77,7 +77,7 @@ Cache writes are provider-specific: DeepSeek-style automatic prefix caching bill
 
 ### Dock meter
 
-- **Amount view:** `Go · 5h $20.00/$20.00 · Week $38.50/$50.00 · Month $89.00/$100.00`; switch the secondary option to CNY to convert with the daily rate.
+- **Amount view:** `Go · 5h $20.00/$20.00 · Week $38.50/$50.00 · Month $89.00/$100.00`; switch the secondary option to CNY to convert with the daily rate. The same currency preference then applies to every monetary value in Details and session statistics: amounts are shown in ￥ instead of $, never mixed. If CNY is selected before a rate is available, those values show `—` with a notice rather than falling back to USD.
 - **Percent view:** used percentage for each window.
 - **Tokens view:** estimated usable tokens for each window, automatically scaled to K / M / G.
 - Colors escalate at ≥70% used (warning) and ≥90% (danger). If the official usage refresh fails, the last good reading stays visible with a stale marker.
@@ -85,13 +85,15 @@ Cache writes are provider-specific: DeepSeek-style automatic prefix caching bill
 ### Detail card (click the dock meter)
 
 - Window amounts, reset countdowns and formulas.
-- Current Go rates for the selected pricing model (in USD / 1M tokens), with cache-write row only when separately charged.
-- This chat: settled calls, cache-hit / non-cached / output token totals, cache-hit rate, estimated historical value at Go rates, per-model breakdown and any unpriced calls.
-- All local sessions: paid Go usage grouped by model; tokens, shares and historical weighted average. Offline models stay listed with a red **Offline** badge by default; excluded models are hidden from this list with a notice.
+- Window remaining amounts and allowances in the selected currency.
+- Current Go rates for the selected pricing model (in USD or CNY / 1M tokens; CNY converts the catalogue's USD rates with the daily rate and shows up to four decimals), with cache-write row only when separately charged.
+- This chat: settled calls, cache-hit / non-cached / output token totals, cache-hit rate, estimated historical value in the selected currency, per-model breakdown and any unpriced calls.
+- All local sessions: paid Go usage grouped by model; tokens, shares and historical weighted average in the selected currency. Offline models stay listed with a red **Offline** badge by default; excluded models are hidden from this list with a notice.
+- The usable-token estimate keeps the same token quantities; only its weighted average per 1M tokens is converted to the selected currency.
 
 ### Settings → Go credit
 
-- Display mode, currency, plan (Go / Go Plus), optional fixed pricing model and manual FX refresh.
+- Display mode, currency, plan (Go / Go Plus), optional fixed pricing model and manual FX refresh. Currency conversion is display-only: internal calculations stay in USD, and the per-model weighted averages in Settings follow the selected currency too.
 - **Session token statistics:** one row per used paid model. Exclude it from all-model totals (unchecked by default = included), or delete its accumulated statistics after confirmation.
 - **Offline retention:** when a model disappears from the current Go catalogue, its history is kept and counted by default, marked **Offline** in red in Settings and Details, and a one-time notice explains that it was retired or updated. If it returns to the catalogue, the badge clears. Only a manual delete removes its old accumulation.
 
