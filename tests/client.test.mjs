@@ -170,7 +170,14 @@ test('current-chat dock summary totals all buckets and uses an independent displ
   const usdLabel = T.conversationUsageLabel(conversation, usdPrefs, fx, t);
   assert.equal(usdLabel, 'tool.chatCost:' + T.estimateLabel(cost, t, 'usd', fx));
   assert.match(usdLabel, /≈ \$0\.0123/);
-  assert.equal(T.conversationUsageLabel(conversation, cnyPrefs, { ok: false, rate: null }, t), 'tool.chatCost:—');
+  const unavailableFx = { ok: false, rate: null };
+  assert.equal(T.needsConversationFx(cnyPrefs, unavailableFx), true);
+  assert.equal(T.needsConversationFx(cnyPrefs, fx), false);
+  assert.equal(T.needsConversationFx(usdPrefs, unavailableFx), false);
+  assert.equal(T.shouldRefreshConversationFx(cnyPrefs, unavailableFx, false, null, 'session-1'), true);
+  assert.equal(T.shouldRefreshConversationFx(cnyPrefs, unavailableFx, true, null, 'session-1'), false);
+  assert.equal(T.shouldRefreshConversationFx(cnyPrefs, unavailableFx, false, 'session-1', 'session-1'), false);
+  assert.equal(T.conversationUsageLabel(conversation, cnyPrefs, unavailableFx, t), 'tool.chatFxUnavailable:');
   assert.equal(T.conversationUsageLabel(null, tokensPrefs, null, t, true), 'loading:');
   assert.equal(T.conversationUsageLabel(null, tokensPrefs, null, t), 'panel.convFailed:');
   assert.equal(T.normalizePrefs({ conversationDisplay: 'invalid', conversationCurrency: 'eur' }).conversationDisplay, 'tokens');
