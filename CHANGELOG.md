@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 — 2026-12-22
+
+### Fixed
+
+- When current-chat cost is set to CNY but no valid FX rate is in the current response, the dock now triggers one refresh through the existing FX route per conversation. If the rate remains unavailable, it shows a localized FX status instead of an unexplained blank.
+- USD mode remains independent and does not trigger the FX refresh.
+- Added regression assertions for missing/valid FX, the one-shot refresh guard, and the localized unavailable state. Test suite: 36 passing.
+
 ## 1.0.2 — 2026-12-22
 
 ### Added
