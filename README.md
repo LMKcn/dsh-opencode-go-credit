@@ -4,7 +4,7 @@
 
 **See what your OpenCode Go quota is worth — in money and in tokens you can still spend.**
 
-A DeepSeek Harness (DSH) plugin that puts a live three-window quota meter under the composer. It converts OpenCode Go / Go Plus usage into remaining equivalent credit in **USD or CNY**, then forecasts **how many tokens that credit can still buy** from your own historical token mix and the model's current Go rates.
+A DeepSeek Harness (DSH) plugin that puts a live three-window quota meter under the composer. It converts OpenCode Go / Go Plus usage into remaining equivalent credit in **USD or CNY**, then forecasts **how many tokens that credit can still buy** from your own historical token mix and the model's current Go rates. A separate current-chat dock figure shows total settled tokens or estimated cumulative cost; cost can use USD or CNY through the same daily/manual FX controls.
 
 [中文说明](README.zh.md)
 
@@ -15,8 +15,9 @@ A DeepSeek Harness (DSH) plugin that puts a live three-window quota meter under 
 | Feature | What it does |
 |---|---|
 | **Usable-token forecast** | Turns each window's remaining Go credit into an estimated token budget (`K / M / G`) using the selected model's own cache-hit / non-cached-input / output mix, current Go rate card, active peak multiplier and next-request context tier. |
-| **Quota currency conversion** | Shows remaining / total equivalent value in USD, or CNY using a daily USD→CNY rate refreshed at startup and 00:01 Beijing time. The selected currency applies to **every money value**, including detail-card rates, estimates and weighted averages. Formula: model monthly Go allowance × window share × (1 − used%). |
-| **Three views in the dock** | Remaining/total amount, used percentages, or forecast usable tokens. At most one quiet line under the composer. |
+| **Quota currency conversion** | Shows remaining / total equivalent value in USD, or CNY using a daily USD→CNY rate refreshed at startup and 00:01 Beijing time. The quota currency applies to its detail-card rates, estimates and weighted averages. Formula: model monthly Go allowance × window share × (1 − used%). |
+| **Three quota views in the dock** | Remaining/total amount, used percentages, or forecast usable tokens. |
+| **Current-chat usage** | Adds a separate dock summary of total settled tokens or estimated cumulative cost. Cost has its own USD/CNY selector and reuses the same FX rate; each call is priced by its route model, request time, peak multiplier and context tier. |
 | **Per-model token accounting** | Scans local DSH sessions incrementally, groups paid `opencode-go` usage by provider + model, and shows calls, total tokens, cache/non-cache/output shares and historical weighted average. |
 | **User-controlled statistics** | In Settings, exclude a model from all-model totals, or manually delete its accumulated statistics (with confirmation). Retired/updated models are kept by default, marked **Offline** in red, and announced with a one-time popup. |
 | **Local-first** | The API key stays in DSH credentials on the Host. Chat content is never sent anywhere; no telemetry. State is a small local JSON file. |
@@ -77,9 +78,10 @@ Cache writes are provider-specific: DeepSeek-style automatic prefix caching bill
 
 ### Dock meter
 
-- **Amount view:** `Go · 5h $20.00/$20.00 · Week $38.50/$50.00 · Month $89.00/$100.00`; switch the secondary option to CNY to convert with the daily rate. The same currency preference then applies to every monetary value in Details and session statistics: amounts are shown in ￥ instead of $, never mixed. If CNY is selected before a rate is available, those values show `—` with a notice rather than falling back to USD.
+- **Amount view:** `Go · 5h $20.00/$20.00 · Week $38.50/$50.00 · Month $89.00/$100.00`; switch the secondary option to CNY to convert with the daily rate. The quota currency applies to monetary values in Details and session statistics. If CNY is selected before a rate is available, those values show `—` with a notice rather than falling back to USD.
 - **Percent view:** used percentage for each window.
 - **Tokens view:** estimated usable tokens for each window, automatically scaled to K / M / G.
+- **Current-chat summary:** independently show total settled tokens or estimated cumulative cost. Cost can be displayed in USD or CNY; it uses the same FX rate, automatic schedule and manual refresh action as the quota view.
 - Colors escalate at ≥70% used (warning) and ≥90% (danger). If the official usage refresh fails, the last good reading stays visible with a stale marker.
 
 ### Detail card (click the dock meter)
@@ -87,13 +89,13 @@ Cache writes are provider-specific: DeepSeek-style automatic prefix caching bill
 - Window amounts, reset countdowns and formulas.
 - Window remaining amounts and allowances in the selected currency.
 - Current Go rates for the selected pricing model (in USD or CNY / 1M tokens; CNY converts the catalogue's USD rates with the daily rate and shows up to four decimals), with cache-write row only when separately charged.
-- This chat: settled calls, cache-hit / non-cached / output token totals, cache-hit rate, estimated historical value in the selected currency, per-model breakdown and any unpriced calls.
+- This chat: total tokens across all buckets, settled calls, cache-hit / non-cached / output breakdown, cache-hit rate, estimated cumulative value in the quota currency, per-model breakdown and any unpriced calls.
 - All local sessions: paid Go usage grouped by model; tokens, shares and historical weighted average in the selected currency. Offline models stay listed with a red **Offline** badge by default; excluded models are hidden from this list with a notice.
 - The usable-token estimate keeps the same token quantities; only its weighted average per 1M tokens is converted to the selected currency.
 
 ### Settings → Go credit
 
-- Display mode, currency, plan (Go / Go Plus), optional fixed pricing model and manual FX refresh. Currency conversion is display-only: internal calculations stay in USD, and the per-model weighted averages in Settings follow the selected currency too.
+- Quota display mode/currency, plan (Go / Go Plus), optional fixed pricing model and manual FX refresh. A separate current-chat setting switches between total tokens and cumulative cost; its USD/CNY selector appears only for cost and reuses the same FX refresh. Currency conversion is display-only: internal calculations stay in USD.
 - **Session token statistics:** one row per used paid model. Exclude it from all-model totals (unchecked by default = included), or delete its accumulated statistics after confirmation.
 - **Offline retention:** when a model disappears from the current Go catalogue, its history is kept and counted by default, marked **Offline** in red in Settings and Details, and a one-time notice explains that it was retired or updated. If it returns to the catalogue, the badge clears. Only a manual delete removes its old accumulation.
 
@@ -119,7 +121,8 @@ In DSH Desktop, manage profiles/plugins through the app (or install from dshmark
 ## Limitations
 
 - Official quota percentages are rounded integers; equivalent USD amounts are estimates.
-- Local history only covers calls recorded by DSH under `opencode-go`; other clients, other providers or purged sessions are not included.
+- Local history only covers calls recorded by DSH; token totals include settled routes, while cost is priced only when the request's model/provider can be matched to the current OpenCode Go catalogue. Other routes remain in the token total but are unpriced; when some calls can be priced the amount is prefixed with ≥, and if none can be priced it shows —.
+- Historical cost evaluates each call with its recorded model, request time and input context against the currently available Go tariff definitions, including matching peak multipliers and context tiers. The catalogue does not provide versioned historical base prices, so retroactive base-price changes cannot be reconstructed.
 - The forecast cannot know future cache hits, output/reasoning lengths, peak timing or future price changes.
 - Offline detection is by model ID leaving the latest successfully fetched Go catalogue. A display-name or price change under the same ID is treated as the same model; an empty/failed catalogue fetch never marks models offline.
 

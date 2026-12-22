@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 — 2026-12-22
+
+### Added
+
+- Added an independent current-chat dock summary for total settled tokens or estimated cumulative cost, with a separate USD/CNY selector that shares the existing automatic/manual FX refresh.
+- Historical cost is summed request by request using each call's actual model, timestamp, peak multiplier and context tier; non-Go/unpriced calls remain in the token total; if some calls are priced the amount is a lower bound, and if none are priced it shows —.
+- The detail card now shows a total token count alongside its existing bucket breakdown and cost estimate.
+- Regression suite: 36 tests.
+
 ## 1.0.1 — 2026-12-22
 
 ### Fixed

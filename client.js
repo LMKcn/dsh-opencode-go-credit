@@ -48,6 +48,8 @@ window.__ModuleLoader__.load({
         'tool.cacheWrite': 'Cache-written input {n} tokens',
         'tool.output': 'Output {n} tokens',
         'tool.cost': 'This chat at list prices {cost}',
+        'tool.chatTokens': 'This chat {amount} tokens',
+        'tool.chatCost': 'This chat {amount}',
         'tool.remaining': '{win} equivalent remaining credit {amount}',
         'tool.free': '{plan} free model; plan allowance is not converted',
         'tool.hint': 'Click for all three windows, cost details and all-session usage',
@@ -103,6 +105,7 @@ window.__ModuleLoader__.load({
         'panel.used': '{percent}% used',
         'panel.capacity': 'Window allowance {amount}',
         'panel.conversationTitle': 'This chat',
+        'panel.totalTokens': 'Total tokens',
         'panel.convLoading': 'Reading this chat\'s usage…',
         'panel.convFailed': 'This chat\'s usage is unavailable right now.',
         'panel.convEmpty': 'No settled model calls in this chat yet.',
@@ -140,8 +143,15 @@ window.__ModuleLoader__.load({
         'settings.displayAmount': 'Remaining / total',
         'settings.displayPercent': 'Used percent',
         'settings.displayTokens': 'Usable tokens',
+        'settings.conversationGroup': 'Current conversation',
+        'settings.conversationModeLabel': 'Current-chat display',
+        'settings.conversationModeDesc': 'Independent of the quota view. Show total settled tokens or estimated cumulative cost, priced per request by its model, request time and context tier.',
+        'settings.conversationTokens': 'Total tokens',
+        'settings.conversationCost': 'Cumulative cost',
+        'settings.conversationCurrencyLabel': 'Current-chat currency',
+        'settings.conversationCurrencyDesc': 'Only affects the current-chat dock figure. CNY uses the same USD→CNY rate and automatic/manual refresh controls below.',
         'settings.currencyLabel': 'Currency',
-        'settings.currencyDesc': 'Applies to every money value: dock amounts, the detail card (window allowances, Go rates per 1M tokens, list-price estimates and weighted averages) and session statistics. OpenCode prices are in USD; CNY values use the daily USD→CNY rate below.',
+        'settings.currencyDesc': 'Applies to quota amounts, the detail card (window allowances, Go rates per 1M tokens, list-price estimates and weighted averages) and session statistics. The current-chat dock figure has a separate currency setting. OpenCode prices are in USD; CNY values use the daily USD→CNY rate below.',
         'panel.fxUnavailable': 'CNY is selected, but no exchange rate is available yet. Monetary values stay hidden instead of falling back to USD; refresh the rate in Settings.',
         'settings.currencyUsd': '＄USD',
         'settings.currencyCny': '￥CNY',
@@ -240,6 +250,8 @@ window.__ModuleLoader__.load({
         'tool.cacheWrite': '缓存写入输入 {n} tokens',
         'tool.output': '输出 {n} tokens',
         'tool.cost': '本对话按标价折算 {cost}',
+        'tool.chatTokens': '本对话 {amount} tokens',
+        'tool.chatCost': '本对话 {amount}',
         'tool.remaining': '{win}等效剩余充值金额 {amount}',
         'tool.free': '{plan} 免费模型，不折算套餐额度',
         'tool.hint': '点击查看三个窗口、费用与全部会话用量明细',
@@ -295,6 +307,7 @@ window.__ModuleLoader__.load({
         'panel.used': '已用 {percent}%',
         'panel.capacity': '窗口额度 {amount}',
         'panel.conversationTitle': '本对话用量',
+        'panel.totalTokens': '总 token 量',
         'panel.convLoading': '正在读取本对话用量…',
         'panel.convFailed': '本对话用量暂时不可用。',
         'panel.convEmpty': '本对话尚无已结算的模型调用。',
@@ -332,8 +345,15 @@ window.__ModuleLoader__.load({
         'settings.displayAmount': '剩余金额 / 总金额',
         'settings.displayPercent': '已用百分比',
         'settings.displayTokens': '可用 token',
+        'settings.conversationGroup': '本对话累计消耗',
+        'settings.conversationModeLabel': '本对话底栏显示',
+        'settings.conversationModeDesc': '独立于额度视图，显示本对话已结算请求的总 token 数或累计标价金额；金额按每次请求的模型、发生时段和上下文档位分别估算。',
+        'settings.conversationTokens': '总 token 量',
+        'settings.conversationCost': '累计金额',
+        'settings.conversationCurrencyLabel': '本对话金额币种',
+        'settings.conversationCurrencyDesc': '仅影响本对话底栏金额；人民币使用同一 USD→CNY 汇率，并由下方自动/手动刷新设置更新。',
         'settings.currencyLabel': '显示货币',
-        'settings.currencyDesc': '作用于界面上的全部货币数值：底栏金额、详情卡（窗口额度、Go 每 1M tokens 价目、标价折算与加权均价）以及会话统计。OpenCode 报价以美元计；人民币按下方每日 USD→CNY 汇率换算。',
+        'settings.currencyDesc': '作用于额度金额、详情卡（窗口额度、Go 每 1M tokens 价目、标价折算与加权均价）以及会话统计。本对话底栏金额有独立币种设置。OpenCode 报价以美元计；人民币按下方每日 USD→CNY 汇率换算。',
         'panel.fxUnavailable': '当前已选人民币，但尚未取得可用汇率。货币数值暂以 — 显示，不会回退为美元；请在设置中刷新汇率。',
         'settings.currencyUsd': '＄美元',
         'settings.currencyCny': '￥人民币',
@@ -619,6 +639,23 @@ window.__ModuleLoader__.load({
       ];
     }
 
+    /** Sum every settled input/cache/output bucket for the active conversation. */
+    function totalConversationTokens(totals) {
+      return ['uncachedInputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens'].reduce((sum, key) => {
+        const value = totals?.[key];
+        return sum + (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+      }, 0);
+    }
+
+    function conversationUsageLabel(conversation, prefs, fx, t, loading = false) {
+      if (conversation?.ok !== true) return t(loading ? 'loading' : 'panel.convFailed');
+      if (prefs?.conversationDisplay === 'cost') {
+        const currency = prefs.conversationCurrency === 'cny' ? 'cny' : 'usd';
+        return t('tool.chatCost', { amount: estimateLabel(conversation.cost, t, currency, fx) });
+      }
+      return t('tool.chatTokens', { amount: formatTokenMagnitude(totalConversationTokens(conversation.totals)) });
+    }
+
     /** Rate rows worth showing: cache-write appears only when this model has a positive separate charge. */
     function pricingDisplayCells(rates, t) {
       if (!rates || typeof rates !== 'object') return [];
@@ -648,14 +685,17 @@ window.__ModuleLoader__.load({
     }
 
     // ---- Browser-local display preferences, shared by Settings and every dock ----
-    const DEFAULT_PREFS = Object.freeze({ display: 'amount', currency: 'usd', plan: 'go', model: 'auto' });
+    const DEFAULT_PREFS = Object.freeze({ display: 'amount', currency: 'usd', plan: 'go', model: 'auto', conversationDisplay: 'tokens', conversationCurrency: 'usd' });
     const DISPLAY_MODES = ['amount', 'percent', 'tokens'];
+    const CONVERSATION_DISPLAY_MODES = ['tokens', 'cost'];
     function normalizePrefs(raw) {
       return {
         display: DISPLAY_MODES.includes(raw?.display) ? raw.display : 'amount',
         currency: raw?.currency === 'cny' ? 'cny' : 'usd',
         plan: raw?.plan === 'go-plus' ? 'go-plus' : 'go',
         model: typeof raw?.model === 'string' && raw.model.trim() !== '' ? raw.model.trim() : 'auto',
+        conversationDisplay: CONVERSATION_DISPLAY_MODES.includes(raw?.conversationDisplay) ? raw.conversationDisplay : 'tokens',
+        conversationCurrency: raw?.conversationCurrency === 'cny' ? 'cny' : 'usd',
       };
     }
     let prefs = null;
@@ -956,6 +996,10 @@ window.__ModuleLoader__.load({
         { value: 'percent', label: t('settings.displayPercent') },
         { value: 'tokens', label: t('settings.displayTokens') },
       ];
+      const conversationDisplayItems = [
+        { value: 'tokens', label: t('settings.conversationTokens') },
+        { value: 'cost', label: t('settings.conversationCost') },
+      ];
       const currencyItems = [
         { value: 'usd', label: t('settings.currencyUsd') },
         { value: 'cny', label: t('settings.currencyCny') },
@@ -1001,6 +1045,25 @@ window.__ModuleLoader__.load({
               ),
               h(Segmented, { items: planItems, value: currentPrefs.plan, onChange: (value) => updatePrefs({ plan: value }), label: t('settings.planLabel') }),
             ),
+          ),
+        ),
+        h('section', { key: 'conversationUsage', className: 'ogce_setGroup' },
+          h('h3', { className: 'ogce_setGroupTitle' }, t('settings.conversationGroup')),
+          h('div', { className: 'ogce_setCard' },
+            h('div', { className: 'ogce_setRow' },
+              h('div', { className: 'ogce_setText' },
+                h('div', { className: 'ogce_setLabel' }, t('settings.conversationModeLabel')),
+                h('div', { className: 'ogce_setDesc' }, t('settings.conversationModeDesc')),
+              ),
+              h(Segmented, { items: conversationDisplayItems, value: currentPrefs.conversationDisplay, onChange: (value) => updatePrefs({ conversationDisplay: value }), label: t('settings.conversationModeLabel') }),
+            ),
+            currentPrefs.conversationDisplay === 'cost' ? h('div', { key: 'conversationCurrency', className: 'ogce_setRow' },
+              h('div', { className: 'ogce_setText' },
+                h('div', { className: 'ogce_setLabel' }, t('settings.conversationCurrencyLabel')),
+                h('div', { className: 'ogce_setDesc' }, t('settings.conversationCurrencyDesc')),
+              ),
+              h(Segmented, { items: currencyItems, value: currentPrefs.conversationCurrency, onChange: (value) => updatePrefs({ conversationCurrency: value }), label: t('settings.conversationCurrencyLabel') }),
+            ) : null,
           ),
         ),
         h('section', { className: 'ogce_setGroup' },
@@ -1217,6 +1280,11 @@ window.__ModuleLoader__.load({
           h('span', { className: 'ogce_statLabel' }, t(id)),
           h('span', { className: 'ogce_statValue', title: formatFull(value) }, formatCompact(value)),
         ))));
+        const totalTokens = totalConversationTokens(conv.totals);
+        chat.push(h('div', { key: 'totalTokens', className: 'ogce_costLine' },
+          h('span', { className: 'ogce_costLabel' }, t('panel.totalTokens')),
+          h('strong', { className: 'ogce_costValue', title: formatFull(totalTokens) }, formatTokenMagnitude(totalTokens)),
+        ));
         chat.push(h('div', { key: 'costLine', className: 'ogce_costLine' },
           h('span', { className: 'ogce_costLabel' }, t('panel.estimatedCost')),
           h('strong', { className: 'ogce_costValue' }, estimateLabel(conv.cost, t, currency, fx)),
@@ -1374,6 +1442,9 @@ window.__ModuleLoader__.load({
       const display = currentPrefs.display;
       const currency = currentPrefs.currency === 'cny' ? 'cny' : 'usd';
       const currencyReady = currency === 'usd' || (fx?.ok === true && Number.isFinite(fx.rate) && fx.rate > 0);
+      const conversationLabel = props.sessionId
+        ? conversationUsageLabel(data?.conversation, currentPrefs, fx, t, data === null && error === null)
+        : null;
       const planLabel = equivalent?.planLabel ?? PLANS[currentPrefs.plan];
       const staleReason = ready ? (data?.refreshError ?? error ?? null) : null;
       const stale = staleReason !== null;
@@ -1390,6 +1461,7 @@ window.__ModuleLoader__.load({
 
       const goParts = [h('span', { key: 'plan', className: 'ogce_plan' }, planLabel)];
       const ariaParts = [t('tool.title')];
+      if (conversationLabel !== null) ariaParts.push(conversationLabel);
       if (!ready) {
         const status = data === null && error === null ? t('loading') : errorText(snapshot ?? { code: error }, t);
         goParts.push(h('span', { key: 'status', className: 'ogce_status' }, status));
@@ -1464,6 +1536,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'ogce_brand' }, t('brand')),
             ),
             h('span', { key: 'go', className: 'ogce_group ogce_go' }, ...goParts),
+            conversationLabel !== null ? h('span', { key: 'chatUsage', className: 'ogce_group ogce_chatUsage', 'data-mode': currentPrefs.conversationDisplay }, conversationLabel) : null,
             h('svg', { className: 'ogce_chev', viewBox: '0 0 10 6', width: 8, height: 5, 'aria-hidden': true },
               h('path', { d: 'M1 5l4-4 4 4', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' })),
           ),
@@ -1505,6 +1578,7 @@ window.__ModuleLoader__.load({
 .ogce_chev{flex:none;opacity:.65;transition:transform .18s ease;}
 .ogce_pill[aria-expanded=true] .ogce_chev{transform:rotate(180deg);}
 .ogce_equiv{color:var(--dsw-alias-label-secondary);font-weight:500;}
+.ogce_chatUsage{padding-left:6px;border-left:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-secondary);font-weight:500;}
 .ogce_equiv[data-tone=warn]{color:var(--dsw-alias-state-warn-label);}
 .ogce_equiv[data-tone=danger]{color:var(--dsw-alias-state-error-primary);}
 .ogce_status{min-width:0;white-space:normal;overflow-wrap:anywhere;}
@@ -1727,7 +1801,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots'], apply,
-      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, conversationDisplayStats, pricingDisplayCells, UsagePanel },
+      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
     };
   },
 });
