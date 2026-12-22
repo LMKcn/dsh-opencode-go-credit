@@ -8,7 +8,13 @@ const manifest = JSON.parse(await readFile(new URL('../package.json', import.met
 let registration;
 const sandbox = { window: { __ModuleLoader__: { load(definition) { registration = definition; } } }, console };
 vm.runInNewContext(code, sandbox, { filename: 'client.js' });
-const ReactStub = { createElement() { return null; } };
+// Tiny React element/hook stub: enough to call the detail panel as a pure function and inspect every rendered money string.
+const ReactStub = {
+  createElement(type, props, ...children) { return { type, props: props ?? {}, children }; },
+  useState(initial) { return [typeof initial === 'function' ? initial() : initial, () => {}]; },
+  useEffect() {},
+  useMemo(factory) { return factory(); },
+};
 const ReactDOMStub = { createPortal() { return null; } };
 const loaded = [];
 const moduleExports = registration.factory((name) => {
@@ -69,6 +75,23 @@ test('money, token, percent and rate formatters are stable in the dock and card'
   assert.equal(T.formatMoney(8.8, 'cny', { ok: false, rate: null }), '—');
   assert.equal(T.formatMoney(8.8, 'cny', { ok: true, rate: 0 }), '—');
   assert.equal(T.formatMoney(NaN, 'usd', null), '—');
+  const CNY = { ok: true, rate: 6.71 };
+  // The selected currency converts every monetary renderer used by the detail card, not only dock pairs.
+  assert.equal(T.formatMoney(15, 'cny', CNY), '￥100.65');
+  assert.equal(T.formatMoney(89, 'cny', CNY), '￥597.19');
+  assert.equal(T.formatCost(0, 'cny', CNY), '￥0.00');
+  assert.equal(T.formatCost(0.00001, 'cny', CNY), '<￥0.0001');
+  assert.equal(T.formatCost(0.00005, 'cny', CNY), '￥0.0003');
+  assert.equal(T.formatCost(0.01234, 'cny', CNY), '￥0.0828');
+  assert.equal(T.formatCost(1.5, 'cny', CNY), '￥10.07');
+  assert.equal(T.formatCost(0.753, 'cny', { ok: false, rate: null }), '—');
+  assert.equal(T.formatRate(0.15, 'cny', CNY), '￥1.0065');
+  assert.equal(T.formatRate(0.003, 'cny', CNY), '￥0.0201');
+  assert.equal(T.formatRate(0.6, 'cny', CNY), '￥4.026');
+  assert.equal(T.formatRate(0.0575, 'cny', CNY), '￥0.3858');
+  assert.equal(T.formatRate(0.15, 'cny', { ok: false, rate: null }), '—');
+  assert.equal(T.formatRate(0.15, 'cny', { ok: true, rate: 0 }), '—');
+  assert.equal(T.formatRate(NaN, 'cny', CNY), '—');
   assert.equal(T.formatTokenMagnitude(0), '0');
   assert.equal(T.formatTokenMagnitude(999), '999');
   assert.equal(T.formatTokenMagnitude(1000), '1K');
@@ -152,6 +175,8 @@ test('rate card labels itself as Go metering rates and hides cache-write unless 
   assert.equal(rows(null).length, 0);
   for (const language of ['zh', 'en']) {
     assert.ok(T.DICT[language]['panel.priceTitle'].includes('OpenCode Go'));
+    assert.ok(T.DICT[language]['panel.priceTitle'].includes('{currency} / 1M tokens'));
+    assert.ok(T.DICT[language]['panel.fxUnavailable'].length > 10);
     assert.ok(T.DICT[language]['panel.priceNoWrite'].length > 10);
     // Offline popup is informational only: statistics are retained, not auto-deleted.
     assert.equal(Object.hasOwn(T.DICT[language], 'notice.titleOffline'), true);
@@ -178,6 +203,93 @@ test('estimate labels distinguish exact sums, lower bounds and empty chats', () 
   assert.equal(T.estimateLabel({ pricedAttempts: 2, unpricedAttempts: 1, usd: 1.5 }, t), '≥ $1.50');
   assert.equal(T.estimateLabel({ pricedAttempts: 0, unpricedAttempts: 2, usd: 0 }, t), '—');
   assert.equal(T.estimateLabel(null, t), '—');
+  const cnyFx = { ok: true, rate: 6.71 };
+  assert.equal(T.estimateLabel({ pricedAttempts: 2, unpricedAttempts: 0, usd: 0.01234 }, t, 'cny', cnyFx), '≈ ￥0.0828');
+  assert.equal(T.estimateLabel({ pricedAttempts: 2, unpricedAttempts: 1, usd: 1.5 }, t, 'cny', cnyFx), '≥ ￥10.07');
+  assert.equal(T.estimateLabel({ pricedAttempts: 0, unpricedAttempts: 0, usd: 0 }, t, 'cny', cnyFx), '≈ ￥0.00');
+  assert.equal(T.estimateLabel({ pricedAttempts: 2, unpricedAttempts: 0, usd: 0.01234 }, t, 'cny', { ok: false, rate: null }), '—');
+});
+
+test('detail card switches every monetary unit to CNY and never falls back to USD', () => {
+  const modelInfo = {
+    id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', type: 'chat', free: false,
+    rates: { input: 0.15, cacheRead: 0.003, cacheWrite: null, output: 0.6 },
+    cost: { multipliers: [], text: { input: { overrides: [] }, output: { overrides: [] } } },
+  };
+  const now = Date.now();
+  const reset = new Date(now + 3600000).toISOString();
+  const equivalent = {
+    plan: 'go', planLabel: 'Go', modelId: modelInfo.id, modelName: modelInfo.name, free: false, unavailable: false,
+    monthlyLimit: 100, capacities: { rolling: 20, weekly: 50, monthly: 100 }, remaining: { rolling: 15, weekly: 38.5, monthly: 89 },
+  };
+  const snapshot = {
+    ok: true, fetchedAtMs: now, source: 'none', models: [modelInfo],
+    windows: { rolling: { percent: 25, resetsAt: reset }, weekly: { percent: 23, resetsAt: reset }, monthly: { percent: 11, resetsAt: reset } },
+  };
+  const cost = { usd: 0.01234, pricedAttempts: 3, unpricedAttempts: 0, multipliersApplied: 0, approximateCacheWrite: false, assumptions: { cacheReadAtInputRate: 0, cacheWriteAtInputRate: 0 } };
+  const totals = { cacheReadTokens: 3000000, uncachedInputTokens: 50000, cacheWriteTokens: 0, outputTokens: 10000 };
+  const conversation = {
+    ok: true, attempts: 3, totals, cacheHitRate: 3000000 / 3050000, cost,
+    byModel: [{ provider: 'opencode-go', model: modelInfo.id, name: modelInfo.name, attempts: 3, totals, usd: 0.01234, pricedAttempts: 3, unpricedAttempts: 0 }],
+  };
+  const globalUsage = {
+    ok: true, sessions: 5, attempts: 10, totalTokens: 1500000,
+    models: [{
+      key: 'opencode-go\u0000deepseek-v4.1-flash', offline: false, provider: 'opencode-go', model: modelInfo.id, name: modelInfo.name,
+      attempts: 10, totalTokens: 1500000, shares: { cacheInput: 0.98, nonCacheInput: 0.016, output: 0.004 },
+      excluded: false, included: true, priced: true, avgPricePerMillionUsd: 0.0575,
+    }],
+  };
+  const tokenAvailability = {
+    available: true, mixSource: 'model', avgPricePerMillionUsd: 0.0575, multiplier: 1, multipliersApplied: false, overrideApplied: false,
+    tokens: { rolling: 260869565.2, weekly: 669565217.4, monthly: 1547826087 },
+  };
+  const translate = (key, params) => {
+    const template = T.DICT.zh[key] ?? key;
+    if (!params) return template;
+    return String(template).replace(/\{(\w+)\}/g, (match, name) => (Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match));
+  };
+  const textOf = (node, out = []) => {
+    if (node === null || node === undefined || typeof node === 'boolean') return out;
+    if (Array.isArray(node)) { for (const child of node) textOf(child, out); return out; }
+    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
+    if (Array.isArray(node.children)) for (const child of node.children) textOf(child, out);
+    return out;
+  };
+  const render = (currency, fx) => {
+    const data = { snapshot, fx, equivalent, conversation, globalUsage, tokenAvailability };
+    const tree = T.UsagePanel({
+      data, loadError: null, busy: false, t: translate, onRefresh: () => {}, panelRef: { current: null },
+      currentPrefs: { display: 'amount', currency, plan: 'go', model: 'auto' }, requestedModel: modelInfo.id, modelInfo, equivalent,
+    });
+    return textOf(tree);
+  };
+  // CNY selected with a valid daily rate: every amount, converted rate, estimate and average is in ￥.
+  const cnyTexts = render('cny', { ok: true, rate: 6.71 });
+  const cny = cnyTexts.join('\n');
+  assert.ok(cny.includes('当前折算模型 · OpenCode Go 价目 · CNY / 1M tokens'));
+  for (const expected of ['￥100.65', '￥258.34', '￥597.19', '窗口额度 ￥134.20', '窗口额度 ￥335.50', '窗口额度 ￥671.00', '￥1.0065', '￥0.0201', '￥4.026', '≈ ￥0.0828', '加权均价 ￥0.3858 / 1M tokens']) {
+    assert.ok(cnyTexts.some((text) => text.includes(expected)), 'missing CNY value: ' + expected);
+  }
+  assert.equal(cnyTexts.filter((text) => text === '≈ ￥0.0828').length, 2, 'both the chat estimate and its per-model breakdown are converted');
+  assert.equal((cny.match(/￥/g) ?? []).length, 13, 'all window allowances, prices, estimates and averages are ￥');
+  assert.equal(/[$＄]|USD|美元/.test(cny), false, 'CNY mode must not leak USD symbols or wording into the detail card');
+  // USD selected: the same fixture switches every value back to $, with no CNY remnants.
+  const usdTexts = render('usd', null);
+  const usd = usdTexts.join('\n');
+  assert.ok(usd.includes('当前折算模型 · OpenCode Go 价目 · USD / 1M tokens'));
+  for (const expected of ['$15.00', '$38.50', '$89.00', '窗口额度 $20.00', '$0.15', '$0.003', '$0.60', '≈ $0.0123', '加权均价 $0.0575 / 1M tokens']) {
+    assert.ok(usdTexts.some((text) => text.includes(expected)), 'missing USD value: ' + expected);
+  }
+  assert.equal(/[￥¥]|CNY/.test(usd), false, 'USD mode must not show CNY amounts or codes');
+  // CNY selected while the rate is unavailable: keep the CNY title and explicit warning; show —, never USD.
+  const missingTexts = render('cny', { ok: false, rate: null, error: true });
+  const missing = missingTexts.join('\n');
+  assert.ok(missing.includes(T.DICT.zh['panel.fxUnavailable']));
+  assert.ok(missing.includes('CNY / 1M tokens'));
+  assert.equal(/[$￥＄¥]|USD/.test(missing), false, 'missing FX must not silently fall back to USD');
+  assert.equal(missingTexts.filter((text) => text === '—').length, 8, 'three remaining amounts, three price cells, chat cost and per-model cost are hidden rather than shown in dollars');
+  assert.equal(missingTexts.filter((text) => text === '窗口额度 —').length, 3, 'all three window allowances are hidden');
 });
 
 test('dock and settings styles are scoped, token-based and balanced', () => {
