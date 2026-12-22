@@ -138,17 +138,43 @@ test('money, token, percent and rate formatters are stable in the dock and card'
 });
 
 test('preference normalization and model resolution follow the selected Go model or a fixed override', () => {
-  assert.deepEqual({ ...T.normalizePrefs(null) }, { display: 'amount', currency: 'usd', plan: 'go', model: 'auto' });
-  assert.deepEqual({ ...T.normalizePrefs({ display: 'tokens', currency: 'cny', plan: 'go-plus', model: ' grok-4.7 ' }) }, { display: 'tokens', currency: 'cny', plan: 'go-plus', model: 'grok-4.7' });
-  assert.deepEqual({ ...T.normalizePrefs({ display: 'percent', currency: 'eur', plan: 'teams', model: '' }) }, { display: 'percent', currency: 'usd', plan: 'go', model: 'auto' });
+  assert.deepEqual({ ...T.normalizePrefs(null) }, { display: 'amount', currency: 'usd', plan: 'go', model: 'auto', conversationDisplay: 'tokens', conversationCurrency: 'usd' });
+  assert.deepEqual({ ...T.normalizePrefs({ display: 'tokens', currency: 'cny', plan: 'go-plus', model: ' grok-4.7 ' }) }, { display: 'tokens', currency: 'cny', plan: 'go-plus', model: 'grok-4.7', conversationDisplay: 'tokens', conversationCurrency: 'usd' });
+  assert.deepEqual({ ...T.normalizePrefs({ display: 'percent', currency: 'eur', plan: 'teams', model: '' }) }, { display: 'percent', currency: 'usd', plan: 'go', model: 'auto', conversationDisplay: 'tokens', conversationCurrency: 'usd' });
   // Old v1 preferences stored mode:'weekMonth' / 'fiveHour'; they migrate to the new default amount view.
-  assert.deepEqual({ ...T.normalizePrefs({ mode: 'weekMonth', plan: 'go-plus', model: 'grok-4.7' }) }, { display: 'amount', currency: 'usd', plan: 'go-plus', model: 'grok-4.7' });
+  assert.deepEqual({ ...T.normalizePrefs({ mode: 'weekMonth', plan: 'go-plus', model: 'grok-4.7' }) }, { display: 'amount', currency: 'usd', plan: 'go-plus', model: 'grok-4.7', conversationDisplay: 'tokens', conversationCurrency: 'usd' });
   const selection = { lastUsed: { provider: 'opencode-go', model: 'grok-4.7' }, next: { provider: 'opencode-go', model: 'deepseek-v4.1-flash' } };
   assert.equal(T.requestedModelOf({ model: 'auto' }, selection), 'deepseek-v4.1-flash');
   assert.equal(T.requestedModelOf({ model: 'auto' }, { lastUsed: { provider: 'volcengine', model: 'x' }, next: null }), null);
   assert.equal(T.requestedModelOf({ model: 'auto' }, null), null);
   assert.equal(T.requestedModelOf({ model: 'grok-4.7' }, null), 'grok-4.7');
   assert.equal(T.requestedModelOf({ model: 'grok-4.7' }, { next: { provider: 'volcengine', model: 'x' } }), 'grok-4.7');
+});
+
+test('current-chat dock summary totals all buckets and uses an independent display/currency setting', () => {
+  const t = (key, params) => key + ':' + (params ? params.amount : '');
+  const fallbackPrefs = T.normalizePrefs({ display: 'percent', currency: 'cny' });
+  assert.equal(fallbackPrefs.conversationDisplay, 'tokens');
+  assert.equal(fallbackPrefs.conversationCurrency, 'usd');
+  const tokensPrefs = T.normalizePrefs({ display: 'amount', currency: 'cny', conversationDisplay: 'tokens', conversationCurrency: 'usd' });
+  const cnyPrefs = T.normalizePrefs({ display: 'percent', currency: 'usd', conversationDisplay: 'cost', conversationCurrency: 'cny' });
+  const usdPrefs = T.normalizePrefs({ display: 'tokens', currency: 'cny', conversationDisplay: 'cost', conversationCurrency: 'usd' });
+  const fx = { ok: true, rate: 6.71 };
+  const cost = { usd: 0.01234, pricedAttempts: 2, unpricedAttempts: 0, approximateCacheWrite: false, assumptions: {} };
+  const conversation = { ok: true, totals: { cacheReadTokens: 3000000, uncachedInputTokens: 50000, cacheWriteTokens: 2000, outputTokens: 10000 }, cost };
+  assert.equal(T.totalConversationTokens(conversation.totals), 3062000);
+  assert.equal(T.conversationUsageLabel(conversation, tokensPrefs, fx, t), 'tool.chatTokens:3.06M');
+  const cnyLabel = T.conversationUsageLabel(conversation, cnyPrefs, fx, t);
+  assert.equal(cnyLabel, 'tool.chatCost:' + T.estimateLabel(cost, t, 'cny', fx));
+  assert.match(cnyLabel, /≈ ￥0\.0828/);
+  const usdLabel = T.conversationUsageLabel(conversation, usdPrefs, fx, t);
+  assert.equal(usdLabel, 'tool.chatCost:' + T.estimateLabel(cost, t, 'usd', fx));
+  assert.match(usdLabel, /≈ \$0\.0123/);
+  assert.equal(T.conversationUsageLabel(conversation, cnyPrefs, { ok: false, rate: null }, t), 'tool.chatCost:—');
+  assert.equal(T.conversationUsageLabel(null, tokensPrefs, null, t, true), 'loading:');
+  assert.equal(T.conversationUsageLabel(null, tokensPrefs, null, t), 'panel.convFailed:');
+  assert.equal(T.normalizePrefs({ conversationDisplay: 'invalid', conversationCurrency: 'eur' }).conversationDisplay, 'tokens');
+  assert.equal(T.normalizePrefs({ conversationDisplay: 'cost', conversationCurrency: 'eur' }).conversationCurrency, 'usd');
 });
 
 test('this-chat display uses three buckets and merges cache writes into non-cached input', () => {
@@ -268,6 +294,8 @@ test('detail card switches every monetary unit to CNY and never falls back to US
   const cnyTexts = render('cny', { ok: true, rate: 6.71 });
   const cny = cnyTexts.join('\n');
   assert.ok(cny.includes('当前折算模型 · OpenCode Go 价目 · CNY / 1M tokens'));
+  assert.ok(cnyTexts.some((text) => text.includes('总 token 量')));
+  assert.ok(cnyTexts.some((text) => text.includes('3.06M')));
   for (const expected of ['￥100.65', '￥258.34', '￥597.19', '窗口额度 ￥134.20', '窗口额度 ￥335.50', '窗口额度 ￥671.00', '￥1.0065', '￥0.0201', '￥4.026', '≈ ￥0.0828', '加权均价 ￥0.3858 / 1M tokens']) {
     assert.ok(cnyTexts.some((text) => text.includes(expected)), 'missing CNY value: ' + expected);
   }
@@ -298,6 +326,7 @@ test('dock and settings styles are scoped, token-based and balanced', () => {
   assert.ok(css.includes('[data-composer-dock]:has(.ogce_anchor)'));
   assert.ok(css.includes('.ogce_anchor{order:2;'));
   assert.ok(css.includes('.ogce_pill'));
+  assert.ok(css.includes('.ogce_chatUsage'));
   assert.ok(css.includes('.ogce_panel'));
   assert.ok(css.includes('.ogce_settings'));
   assert.ok(css.includes('.ogce_seg_btn[aria-checked=true]'));

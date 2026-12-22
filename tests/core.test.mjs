@@ -299,6 +299,23 @@ test('summarizeConversation prices actual models, applies multipliers, and count
   assert.equal(peak.cost.multipliersApplied, 1);
   assert.equal(peak.byModel[0].multipliersApplied, 1);
 
+  // A chat can switch Go models mid-stream: each call uses its own request time and context tier.
+  const mixedEvents = [
+    ev('step/start', Date.parse('2026-12-21T02:00:00Z'), { turn: 2, step: 1 }),
+    ev('request/header', Date.parse('2026-12-21T02:00:01Z'), { header: { config: { provider: 'opencode-go', model: 'deepseek-v4.1-flash' } } }),
+    message(2, 1, Date.parse('2026-12-21T02:00:02Z'), { inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0 }),
+    ev('step/start', Date.parse('2026-12-21T12:00:00Z'), { turn: 2, step: 2 }),
+    ev('request/header', Date.parse('2026-12-21T12:00:01Z'), { header: { config: { provider: 'opencode-go', model: 'grok-4.7' } } }),
+    message(2, 2, Date.parse('2026-12-21T12:00:02Z'), { inputTokens: 100_000, outputTokens: 0, cacheReadTokens: 100_001 }, 'opencode-go', 'grok-4.7'),
+  ];
+  const mixed = buildConversationSummary(mixedEvents, models);
+  assert.equal(mixed.attempts, 2);
+  assert.equal(mixed.cost.pricedAttempts, 2);
+  assert.equal(mixed.cost.multipliersApplied, 1);
+  assert.ok(Math.abs(mixed.cost.usd - 0.800001) < 1e-12);
+  assert.ok(Math.abs(mixed.byModel.find((group) => group.model === 'deepseek-v4.1-flash').usd - 0.3) < 1e-12);
+  assert.ok(Math.abs(mixed.byModel.find((group) => group.model === 'grok-4.7').usd - 0.500001) < 1e-12);
+
   // Missing cache tariffs fall back to input price and surface their counts to the UI.
   const plainModel = { id: 'plain-model', name: 'Plain Model', cost: { text: { input: { price: 1 }, output: { price: 2 } } }, monthlyUsage: { go: 10, 'go-plus': 20 }, free: false };
   const fallbackEvents = [
