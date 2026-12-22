@@ -1,0 +1,6 @@
+# Insert the OpenCode Go equivalent-credit bundle. The Host half resolves the
+# key, reads official Go usage + model prices, and folds one session's tokens;
+# the Client half renders the composer-dock meter, detail card and Settings.
+- insert:
+    - id: opencode-go-credit
+      name: 'dsh-opencode-go-credit'

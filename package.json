@@ -1,0 +1,61 @@
+{
+  "name": "dsh-opencode-go-credit",
+  "version": "1.0.0",
+  "description": "DeepSeek Harness plugin: forecasts how many usable tokens remain in your OpenCode Go / Go Plus quota and converts quota value between USD and CNY daily. The token forecast weights each model's own historical cache-hit, uncached-input and output mix against current Go metering rates, peak multipliers and long-context tiers; per-model statistics can be excluded, manually deleted, or retained as offline. DSH 插件：预测 OpenCode Go / Go Plus 三窗口还能用多少 token，并把额度在美元/人民币间每日换算；按所选模型自身历史 token 构成、当前 Go 费率、峰时倍率与长上下文档位计算加权均价；支持逐模型统计管理、手动删除与下架保留标红。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "opencode",
+    "opencode-go",
+    "go-plus",
+    "credit",
+    "pricing",
+    "usage"
+  ],
+  "license": "MIT",
+  "author": "LMKcn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LMKcn/dsh-opencode-go-credit.git"
+  },
+  "homepage": "https://github.com/LMKcn/dsh-opencode-go-credit#readme",
+  "bugs": {
+    "url": "https://github.com/LMKcn/dsh-opencode-go-credit/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}
