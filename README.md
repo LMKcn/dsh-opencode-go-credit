@@ -81,7 +81,7 @@ Cache writes are provider-specific: DeepSeek-style automatic prefix caching bill
 - **Amount view:** `Go · 5h $20.00/$20.00 · Week $38.50/$50.00 · Month $89.00/$100.00`; switch the secondary option to CNY to convert with the daily rate. The quota currency applies to monetary values in Details and session statistics. If CNY is selected before a rate is available, those values show `—` with a notice rather than falling back to USD.
 - **Percent view:** used percentage for each window.
 - **Tokens view:** estimated usable tokens for each window, automatically scaled to K / M / G.
-- **Current-chat summary:** independently show total settled tokens or estimated cumulative cost. Cost can be displayed in USD or CNY; it uses the same FX rate, automatic schedule and manual refresh action as the quota view.
+- **Current-chat summary:** independently show total settled tokens or estimated cumulative cost. Cost can be displayed in USD or CNY; it uses the same FX rate, automatic schedule and manual refresh action as the quota view. If CNY is selected before a valid rate is loaded, the dock triggers one FX refresh; if unavailable afterward, it shows a clear status.
 - Colors escalate at ≥70% used (warning) and ≥90% (danger). If the official usage refresh fails, the last good reading stays visible with a stale marker.
 
 ### Detail card (click the dock meter)
