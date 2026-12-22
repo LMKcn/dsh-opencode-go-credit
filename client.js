@@ -115,7 +115,7 @@ window.__ModuleLoader__.load({
         'panel.costAssumedRead': '{n} calls had no catalogue cache-read rate; the ordinary input price was used.',
         'panel.costAssumedWrite': '{n} calls had no catalogue cache-write rate; the ordinary input price was used.',
         'panel.costUnpriced': '{n} calls used a model/provider outside the current OpenCode Go tariff catalogue (for example another provider or a retired model). Their tokens are still in this chat\'s statistics, but are not included in the amount.',
-        'panel.priceTitle': 'Current pricing model · OpenCode Go rates · USD / 1M tokens',
+        'panel.priceTitle': 'Current pricing model · OpenCode Go rates · {currency} / 1M tokens',
         'panel.priceInput': 'Input',
         'panel.priceCacheRead': 'Cache read',
         'panel.priceCacheWrite': 'Cache write',
@@ -141,7 +141,8 @@ window.__ModuleLoader__.load({
         'settings.displayPercent': 'Used percent',
         'settings.displayTokens': 'Usable tokens',
         'settings.currencyLabel': 'Currency',
-        'settings.currencyDesc': 'Only for remaining amount / total. OpenCode prices are in USD; CNY is converted with the daily USD→CNY rate below.',
+        'settings.currencyDesc': 'Applies to every money value: dock amounts, the detail card (window allowances, Go rates per 1M tokens, list-price estimates and weighted averages) and session statistics. OpenCode prices are in USD; CNY values use the daily USD→CNY rate below.',
+        'panel.fxUnavailable': 'CNY is selected, but no exchange rate is available yet. Monetary values stay hidden instead of falling back to USD; refresh the rate in Settings.',
         'settings.currencyUsd': '＄USD',
         'settings.currencyCny': '￥CNY',
         'settings.planLabel': 'Membership plan',
@@ -306,7 +307,7 @@ window.__ModuleLoader__.load({
         'panel.costAssumedRead': '有 {n} 次请求的目录缺少缓存读单价，按普通输入价估算。',
         'panel.costAssumedWrite': '有 {n} 次请求的目录缺少缓存写单价，按普通输入价估算。',
         'panel.costUnpriced': '有 {n} 次调用使用的模型或提供方不在当前 OpenCode Go 价目内（例如其他提供方，或已下架的模型）。其 token 仍计入本对话统计，但未计入金额。',
-        'panel.priceTitle': '当前折算模型 · OpenCode Go 价目 · USD / 1M tokens',
+        'panel.priceTitle': '当前折算模型 · OpenCode Go 价目 · {currency} / 1M tokens',
         'panel.priceInput': '输入',
         'panel.priceCacheRead': '缓存读',
         'panel.priceCacheWrite': '缓存写',
@@ -332,7 +333,8 @@ window.__ModuleLoader__.load({
         'settings.displayPercent': '已用百分比',
         'settings.displayTokens': '可用 token',
         'settings.currencyLabel': '显示货币',
-        'settings.currencyDesc': '仅“剩余金额 / 总金额”模式可用。OpenCode 报价以美元计；人民币按下方每日 USD→CNY 汇率换算。',
+        'settings.currencyDesc': '作用于界面上的全部货币数值：底栏金额、详情卡（窗口额度、Go 每 1M tokens 价目、标价折算与加权均价）以及会话统计。OpenCode 报价以美元计；人民币按下方每日 USD→CNY 汇率换算。',
+        'panel.fxUnavailable': '当前已选人民币，但尚未取得可用汇率。货币数值暂以 — 显示，不会回退为美元；请在设置中刷新汇率。',
         'settings.currencyUsd': '＄美元',
         'settings.currencyCny': '￥人民币',
         'settings.planLabel': '会员套餐',
@@ -485,29 +487,62 @@ window.__ModuleLoader__.load({
       return '$' + n.toFixed(2);
     }
 
-    function formatCost(amount) {
+    /** USD catalogue amounts stay in USD internally; CNY display converts from the Host-rounded daily rate. */
+    function convertFromUsd(amount, currency = 'usd', fx = null) {
+      if (!Number.isFinite(amount)) return NaN;
+      const n = Math.max(0, amount);
+      if (currency !== 'cny') return n;
+      if (!fx || fx.ok !== true || !Number.isFinite(fx.rate) || !(fx.rate > 0)) return NaN;
+      return n * fx.rate;
+    }
+
+    /** Round with a tiny epsilon so exact decimal halves (e.g. ×6.71 products) round conventionally despite binary floats. */
+    function roundCny(value, digits) {
+      const scale = 10 ** digits;
+      return Math.round((value + 1e-9) * scale) / scale;
+    }
+
+    /** Converted CNY is always shown in ￥, never USD. Callers offer USD and CNY from the same currency preference. */
+    function formatCost(amount, currency = 'usd', fx = null) {
       if (!Number.isFinite(amount)) return '—';
+      if (currency === 'cny') {
+        const converted = convertFromUsd(amount, currency, fx);
+        if (!Number.isFinite(converted)) return '—';
+        if (converted === 0) return '￥0.00';
+        if (converted < 0.0001) return '<￥0.0001';
+        if (converted < 1) return '￥' + roundCny(converted, 4).toFixed(4);
+        return '￥' + roundCny(converted, 2).toFixed(2);
+      }
       if (amount === 0) return '$0.00';
       if (amount < 0.0001) return '<$0.0001';
       if (amount < 1) return '$' + amount.toFixed(4);
       return '$' + amount.toFixed(2);
     }
 
-    function formatRate(amount) {
+    /** Per-1M-token rates and weighted averages: up to four decimals so sub-cent rates stay meaningful. */
+    function formatRate(amount, currency = 'usd', fx = null) {
       if (!Number.isFinite(amount)) return '—';
-      const fixed = amount.toFixed(4).replace(/0+$/, '');
+      let n = amount;
+      let symbol = '$';
+      if (currency === 'cny') {
+        n = convertFromUsd(amount, currency, fx);
+        if (!Number.isFinite(n)) return '—';
+        n = roundCny(n, 4);
+        symbol = '￥';
+      }
+      const fixed = n.toFixed(4).replace(/0+$/, '');
       const [whole, fraction = ''] = fixed.split('.');
-      return '$' + whole + '.' + fraction.padEnd(2, '0');
+      return symbol + whole + '.' + fraction.padEnd(2, '0');
     }
 
-    /** Currency formatting for the dock. CNY uses the Host-rounded daily rate and always two decimals. */
+    /** Amounts (dock pairs, window allowances, capacities) use two decimals in the selected currency. */
     function formatMoney(amount, currency, fx) {
       if (!Number.isFinite(amount)) return '—';
-      const n = Math.max(0, amount);
+      const n = convertFromUsd(amount, currency, fx);
+      if (!Number.isFinite(n)) return '—';
       if (currency === 'cny') {
-        if (!fx || fx.ok !== true || !(fx.rate > 0)) return '—';
-        // Add a tiny epsilon so exact half-cent products (e.g. 38.5 × 6.71 = 258.335) round conventionally.
-        return '￥' + (Math.round((n * fx.rate + 1e-9) * 100) / 100).toFixed(2);
+        // Exact half-cent products (e.g. 38.5 × 6.71 = 258.335) round conventionally.
+        return '￥' + roundCny(n, 2).toFixed(2);
       }
       return '$' + n.toFixed(2);
     }
@@ -558,13 +593,16 @@ window.__ModuleLoader__.load({
       return localized === key ? t('error') : localized;
     }
 
-    function estimateLabel(cost, t) {
+    function estimateLabel(cost, t, currency = 'usd', fx = null) {
       if (!cost) return '—';
       if (cost.pricedAttempts > 0) {
-        return (cost.unpricedAttempts > 0 ? '≥ ' : '≈ ') + formatCost(cost.usd);
+        const formatted = formatCost(cost.usd, currency, fx);
+        if (formatted === '—') return '—';
+        return (cost.unpricedAttempts > 0 ? '≥ ' : '≈ ') + formatted;
       }
       if (cost.unpricedAttempts > 0) return '—';
-      return '≈ ' + formatCost(0);
+      const zero = formatCost(0, currency, fx);
+      return zero === '—' ? '—' : '≈ ' + zero;
     }
 
     /** Non-cached input = ordinary uncached input plus cache-write tokens reported separately by some providers. */
@@ -1004,7 +1042,7 @@ window.__ModuleLoader__.load({
                 input: formatPercent(group.shares.nonCacheInput === null ? NaN : group.shares.nonCacheInput * 100),
                 output: formatPercent(group.shares.output === null ? NaN : group.shares.output * 100),
               })),
-              h('div', { className: 'ogce_statsShares' }, t('settings.statsAvg', { rate: formatRate(group.avgPricePerMillionUsd) })),
+              h('div', { className: 'ogce_statsShares' }, t('settings.statsAvg', { rate: formatRate(group.avgPricePerMillionUsd, currentPrefs.currency, fx) })),
               h('div', { className: 'ogce_statsActions' },
                 h('label', { className: 'ogce_statsCheck' },
                   h('input', {
@@ -1070,6 +1108,10 @@ window.__ModuleLoader__.load({
       }), [locale]);
       const planLabel = equivalent?.planLabel ?? PLANS[currentPrefs.plan];
       const conv = data?.conversation?.ok === true ? data.conversation : null;
+      // Detail money follows the same currency preference as the dock. USD catalogue values are converted for display only.
+      const currency = currentPrefs.currency === 'cny' ? 'cny' : 'usd';
+      const fx = data?.fx;
+      const currencyReady = currency === 'usd' || (fx?.ok === true && Number.isFinite(fx.rate) && fx.rate > 0);
       const now = serverNow();
       const fetched = Number.isFinite(snapshot?.fetchedAtMs) && snapshot.fetchedAtMs > 0 ? new Date(snapshot.fetchedAtMs).toLocaleTimeString(locale === 'zh' ? 'zh-CN' : 'en') : '';
       let headerTone = 'muted';
@@ -1094,6 +1136,7 @@ window.__ModuleLoader__.load({
       }
 
       if (ready) {
+        if (!currencyReady) children.push(h('div', { key: 'fxUnavailable', className: 'ogce_note', role: 'status' }, t('panel.fxUnavailable')));
         const quota = [];
         quota.push(h('div', { key: 'head', className: 'ogce_secHead' },
           h('span', { className: 'ogce_secTitle' }, t('panel.quotaTitle', { plan: planLabel })),
@@ -1117,7 +1160,7 @@ window.__ModuleLoader__.load({
             const amountTone = toneOfWindow(equivalent, key);
             const remaining = equivalent.free === true ? null : equivalent.remaining?.[key];
             const capacity = equivalent.free === true ? null : equivalent.capacities?.[key];
-            const amountText = equivalent.free === true ? t('freeModel') : Number.isFinite(remaining) ? formatUSD(remaining) : '—';
+            const amountText = equivalent.free === true ? t('freeModel') : formatMoney(remaining, currency, fx);
             quota.push(h('div', { key: 'meter-' + key, className: 'ogce_meter' },
               h('div', { className: 'ogce_meterTop' },
                 h('span', { className: 'ogce_meterName' }, t('winLong.' + key)),
@@ -1128,7 +1171,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'ogce_meterFill', 'data-tone': usedTone, style: { width: `${used}%` } }),
               ),
               h('div', { className: 'ogce_meterMeta' },
-                Number.isFinite(capacity) ? h('span', { key: 'cap', className: 'ogce_meterCapacity' }, t('panel.capacity', { amount: formatUSD(capacity) })) : null,
+                Number.isFinite(capacity) ? h('span', { key: 'cap', className: 'ogce_meterCapacity' }, t('panel.capacity', { amount: formatMoney(capacity, currency, fx) })) : null,
                 h('span', { key: 'reset', className: 'ogce_meterReset' }, resetText(reading, now, t, resetClock)),
               ),
             ));
@@ -1142,9 +1185,9 @@ window.__ModuleLoader__.load({
             const cells = pricingDisplayCells(rates, t);
             const separateCacheWrite = Number.isFinite(rates.cacheWrite) && rates.cacheWrite > 0;
             quota.push(h('div', { key: 'price', className: 'ogce_price' },
-              h('div', { key: 'title', className: 'ogce_priceTitle' }, t('panel.priceTitle')),
+              h('div', { key: 'title', className: 'ogce_priceTitle' }, t('panel.priceTitle', { currency: currency.toUpperCase() })),
               h('div', { key: 'grid', className: 'ogce_priceGrid' }, ...cells.map(([id, label, value]) => h('div', { key: id, className: 'ogce_priceCell' },
-                h('span', { className: 'ogce_priceKey' }, label), h('span', { className: 'ogce_priceVal' }, formatRate(value)),
+                h('span', { className: 'ogce_priceKey' }, label), h('span', { className: 'ogce_priceVal' }, formatRate(value, currency, fx)),
               ))),
               !separateCacheWrite ? h('div', { key: 'noWrite', className: 'ogce_priceFoot' }, t('panel.priceNoWrite')) : null,
               hasConditionalPricing(modelInfo)
@@ -1176,7 +1219,7 @@ window.__ModuleLoader__.load({
         ))));
         chat.push(h('div', { key: 'costLine', className: 'ogce_costLine' },
           h('span', { className: 'ogce_costLabel' }, t('panel.estimatedCost')),
-          h('strong', { className: 'ogce_costValue' }, estimateLabel(conv.cost, t)),
+          h('strong', { className: 'ogce_costValue' }, estimateLabel(conv.cost, t, currency, fx)),
         ));
         chat.push(h('div', { key: 'hit', className: 'ogce_hit' }, t('panel.cacheHitRate', { percent: conv.cacheHitRate === null ? '—' : formatPercent(conv.cacheHitRate * 100) })));
         if (conv.attempts === 0) chat.push(h('div', { key: 'empty', className: 'ogce_note' }, t('panel.convEmpty')));
@@ -1184,7 +1227,7 @@ window.__ModuleLoader__.load({
           chat.push(h('div', { key: 'models', className: 'ogce_models' }, ...conv.byModel.map((group) => h('div', { key: group.provider + '/' + group.model, className: 'ogce_modelRow' },
             h('div', { className: 'ogce_modelTop' },
               h('span', { className: 'ogce_modelName' }, group.name, offlineModelKeys.has(group.provider + '/' + group.model) ? h('span', { className: 'ogce_offlineBadge' }, t('offlineBadge')) : null),
-              h('span', { className: 'ogce_modelUsd' }, group.pricedAttempts > 0 ? (group.unpricedAttempts > 0 ? '≥ ' : '≈ ') + formatCost(group.usd) : '—'),
+              h('span', { className: 'ogce_modelUsd' }, group.pricedAttempts > 0 ? estimateLabel(group, t, currency, fx) : '—'),
             ),
             h('div', { className: 'ogce_modelMeta' }, t('panel.modelLine', {
               cache: formatCompact(group.totals.cacheReadTokens),
@@ -1235,7 +1278,7 @@ window.__ModuleLoader__.load({
             globalView.push(h('div', { key: 'tokenEstimate', className: 'ogce_formula' },
               h('div', { key: 'title', className: 'ogce_meterTop' },
                 h('span', { key: 'name', className: 'ogce_meterName' }, t('panel.tokenTitle')),
-                h('span', { key: 'avg', className: 'ogce_meterReset' }, t('panel.tokenAvg', { rate: formatRate(tokenEstimate.avgPricePerMillionUsd) })),
+                h('span', { key: 'avg', className: 'ogce_meterReset' }, t('panel.tokenAvg', { rate: formatRate(tokenEstimate.avgPricePerMillionUsd, currency, fx) })),
               ),
               h('div', { key: 'win', className: 'ogce_meterMeta' }, winLine),
               h('div', { key: 'mix', className: 'ogce_note' }, tokenEstimate.mixSource === 'model'
@@ -1262,7 +1305,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'ogce_modelMeta' }, t('panel.globalShares', {
               cache: percentOf(group.shares.cacheInput), input: percentOf(group.shares.nonCacheInput), output: percentOf(group.shares.output),
             })),
-            h('div', { className: 'ogce_modelRoute' }, group.provider + '/' + group.model + ' · ' + t('panel.attempts', { n: group.attempts }) + (group.priced ? ' · ' + t('panel.globalAvg', { rate: formatRate(group.avgPricePerMillionUsd) }) : '')),
+            h('div', { className: 'ogce_modelRoute' }, group.provider + '/' + group.model + ' · ' + t('panel.attempts', { n: group.attempts }) + (group.priced ? ' · ' + t('panel.globalAvg', { rate: formatRate(group.avgPricePerMillionUsd, currency, fx) }) : '')),
           ))));
           if (excludedModels.length > 0) globalView.push(h('div', { key: 'excludedNote', className: 'ogce_note' }, t('panel.globalExcludedNote', { n: excludedModels.length, models: excludedModels.map((group) => group.name).join('、') })));
           globalView.push(h('div', { key: 'note', className: 'ogce_note ogce_noteSmall' }, t('panel.globalNote')));
@@ -1684,7 +1727,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots'], apply,
-      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, conversationDisplayStats, pricingDisplayCells },
+      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, conversationDisplayStats, pricingDisplayCells, UsagePanel },
     };
   },
 });
