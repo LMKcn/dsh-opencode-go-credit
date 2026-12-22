@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OpenCode Go equivalent credit",
+    "description": "Forecasts how many usable tokens remain in your OpenCode Go / Go Plus quota and converts quota value into remaining / total credit in USD or CNY. The token forecast weights the selected model's own historical cache-hit, uncached-input and output mix against current Go rates, active peak multipliers and long-context tiers; amounts use the model's monthly Go allowance, window share and used percentage, with CNY converted at a daily rate. Settings lets you choose plan tier and pricing model, exclude a model from all-model totals or manually delete its statistics; retired or updated models keep their history, trigger an informational notice and are marked Offline in red. The official API reports rounded percentages but not the plan tier; all amounts and token forecasts are estimates."
+  }
+}
