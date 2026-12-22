@@ -50,6 +50,7 @@ window.__ModuleLoader__.load({
         'tool.cost': 'This chat at list prices {cost}',
         'tool.chatTokens': 'This chat {amount} tokens',
         'tool.chatCost': 'This chat {amount}',
+        'tool.chatFxUnavailable': 'This chat — · CNY rate unavailable',
         'tool.remaining': '{win} equivalent remaining credit {amount}',
         'tool.free': '{plan} free model; plan allowance is not converted',
         'tool.hint': 'Click for all three windows, cost details and all-session usage',
@@ -252,6 +253,7 @@ window.__ModuleLoader__.load({
         'tool.cost': '本对话按标价折算 {cost}',
         'tool.chatTokens': '本对话 {amount} tokens',
         'tool.chatCost': '本对话 {amount}',
+        'tool.chatFxUnavailable': '本对话 — · 人民币汇率未就绪',
         'tool.remaining': '{win}等效剩余充值金额 {amount}',
         'tool.free': '{plan} 免费模型，不折算套餐额度',
         'tool.hint': '点击查看三个窗口、费用与全部会话用量明细',
@@ -647,9 +649,20 @@ window.__ModuleLoader__.load({
       }, 0);
     }
 
+    function needsConversationFx(prefs, fx) {
+      return prefs?.conversationDisplay === 'cost'
+        && prefs?.conversationCurrency === 'cny'
+        && !(fx?.ok === true && Number.isFinite(fx.rate) && fx.rate > 0);
+    }
+
+    function shouldRefreshConversationFx(prefs, fx, busy, lastRequestKey, requestKey) {
+      return needsConversationFx(prefs, fx) && busy !== true && lastRequestKey !== requestKey;
+    }
+
     function conversationUsageLabel(conversation, prefs, fx, t, loading = false) {
       if (conversation?.ok !== true) return t(loading ? 'loading' : 'panel.convFailed');
       if (prefs?.conversationDisplay === 'cost') {
+        if (needsConversationFx(prefs, fx)) return t('tool.chatFxUnavailable');
         const currency = prefs.conversationCurrency === 'cny' ? 'cny' : 'usd';
         return t('tool.chatCost', { amount: estimateLabel(conversation.cost, t, currency, fx) });
       }
@@ -1422,6 +1435,15 @@ window.__ModuleLoader__.load({
       const { data, error, busy, refresh, mutate } = useCreditData({
         sessionId: props.sessionId, plan: currentPrefs.plan, model: requestedModel, contextTokens, tokensRevision,
       });
+      const conversationFxRefreshKey = String(props.sessionId ?? '');
+      const conversationFxRefreshRequested = React.useRef(null);
+      const needsConversationRate = needsConversationFx(currentPrefs, data?.fx);
+      React.useEffect(() => {
+        if (!needsConversationRate) { conversationFxRefreshRequested.current = null; return; }
+        if (!shouldRefreshConversationFx(currentPrefs, data?.fx, busy, conversationFxRefreshRequested.current, conversationFxRefreshKey)) return;
+        conversationFxRefreshRequested.current = conversationFxRefreshKey;
+        void refresh();
+      }, [needsConversationRate, busy, conversationFxRefreshKey, refresh]);
       const notices = Array.isArray(data?.notices) ? data.notices : [];
       const notice = notices[0] ?? null;
       const ackNotice = () => { if (notice !== null && busy !== true) void mutate('ackNotice', { id: notice.id }); };
@@ -1801,7 +1823,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots'], apply,
-      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
+      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, needsConversationFx, shouldRefreshConversationFx, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
     };
   },
 });
