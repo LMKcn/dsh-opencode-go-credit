@@ -10,6 +10,16 @@ A DeepSeek Harness (DSH) plugin that puts a live three-window quota meter under 
 
 > Independent community plugin. Not affiliated with OpenCode or DeepSeek. All amounts and token counts are forward-looking estimates, not account balances or guarantees.
 
+## One-click install
+
+Copy the line below, paste it into **Plugins → Add plugin** in DSH Desktop (or the matching dialog in DSH Web), and click **Install**. DSH downloads the plugin directly from GitHub; no build step is needed.
+
+```text
+https://github.com/LMKcn/dsh-opencode-go-credit
+```
+
+After installation, enable the plugin and open **Settings → Go credit** to choose your plan tier.
+
 ## Why this plugin
 
 | Feature | What it does |
@@ -103,13 +113,18 @@ Cache writes are provider-specific: DeepSeek-style automatic prefix caching bill
 
 Requirements: DeepSeek Harness with the `opencode-go` provider configured and an OpenCode Go subscription/key (the plugin resolves DSH's `OPENCODE_GO_API_KEY` credential), plus Go / Go Plus plan selection in Settings.
 
-From GitHub source (no build step):
+Install from GitHub (no build step):
 
-```sh
-dsh plugin --profile <your-profile> add github:LMKcn/dsh-opencode-go-credit
-```
+- **DSH Desktop / Web:** copy `https://github.com/LMKcn/dsh-opencode-go-credit` into **Plugins → Add plugin** and click **Install** (see [One-click install](#one-click-install)).
+- **CLI:**
 
-In DSH Desktop, manage profiles/plugins through the app (or install from dshmarket once listed). After enabling, open **Settings → Go credit** to choose your real plan tier; the official usage API reports only integer percentages, not whether you are on Go or Go Plus.
+  ```sh
+  dsh plugin --profile <your-profile> add github:LMKcn/dsh-opencode-go-credit
+  ```
+
+  The full HTTPS URL works here too.
+
+After enabling, open **Settings → Go credit** to choose your real plan tier; the official usage API reports only integer percentages, not whether you are on Go or Go Plus.
 
 ## Privacy and stored data
 

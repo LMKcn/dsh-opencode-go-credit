@@ -10,6 +10,16 @@
 
 > 独立社区插件，与 OpenCode、DeepSeek 官方无隶属关系。所有金额与 token 数都是基于公开计量价和历史构成的前瞻估算，不是账户现金余额或可用量保证。
 
+## 一键安装
+
+复制下面这一行，粘贴到 DSH Desktop 的 **插件 → 添加插件** 对话框（DSH Web 对应入口相同），点击**安装**即可。DSH 会直接从 GitHub 下载插件，无需构建。
+
+```text
+https://github.com/LMKcn/dsh-opencode-go-credit
+```
+
+安装后启用插件，打开 **设置 → Go 等效余额** 选择真实套餐档位。
+
 ## 为什么用它
 
 | 特点 | 说明 |
@@ -103,13 +113,18 @@
 
 前提：DeepSeek Harness 已配置 `opencode-go` 提供方和 OpenCode Go 订阅密钥（插件在 Host 侧解析 DSH 的 `OPENCODE_GO_API_KEY` 凭据）；安装后在设置里选对 Go 或 Go Plus。
 
-从 GitHub 源码安装（纯 ES 模块，无构建步骤）：
+从 GitHub 安装（纯 ES 模块，无构建步骤）：
 
-```sh
-dsh plugin --profile <你的profile> add github:LMKcn/dsh-opencode-go-credit
-```
+- **DSH Desktop / Web：** 复制 `https://github.com/LMKcn/dsh-opencode-go-credit`，粘贴到 **插件 → 添加插件**，点击**安装**（见[一键安装](#一键安装)）。
+- **CLI：**
 
-DSH Desktop 请在应用内管理 profile/插件（市场收录后也可在市场一键安装）。启用后打开 **设置 → Go 等效余额** 选择真实套餐档位——官方 usage 只返回整数百分比，不会告诉你订阅的是 Go 还是 Go Plus。
+  ```sh
+  dsh plugin --profile <你的profile> add github:LMKcn/dsh-opencode-go-credit
+  ```
+
+  也可以直接使用上面的完整 HTTPS 地址。
+
+启用后打开 **设置 → Go 等效余额** 选择真实套餐档位——官方 usage 只返回整数百分比，不会告诉你订阅的是 Go 还是 Go Plus。
 
 ## 隐私与本地数据
 
