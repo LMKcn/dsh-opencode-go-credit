@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 — 2026-12-23
+
+### Added
+
+- **Advisory daily budget.** The remaining monthly equivalent credit of the selected paid Go model is split across the whole Beijing calendar days left in the current monthly cycle. The dock gains a separate `Day` / `日` group after the three windows, and it works in all three existing representations: signed remaining / today's budget amount, uncapped used percentage, or signed estimated remaining tokens. The existing ≥70% orange and ≥90% red warnings apply; nothing is blocked or terminated. Remaining may be negative (for example `-￥10.00/￥100.00` or `-98M`) and used percentage may exceed 100%.
+- **Fixed intraday plan, rebalanced next day.** The first observation of a Beijing day fixes that day's budget as opening monthly remaining ÷ days left. Today's spend is measured from the change in the official monthly remaining balance, so today's budget does not shrink while spending. The next day opens from the last observed monthly remaining balance and divides it by the remaining days again: overspending lowers tomorrow's budget, underspending raises it. A new monthly reset or changed allowance starts a fresh plan.
+- **Whole-day calendar counting.** Days run 00:00–24:00 Beijing time. Both today (even a partial purchase day) and the calendar date on which the monthly allowance resets count as full days; a reset exactly at 00:00 ends the previous day. The daily plan is stored per model and plan in `~/.dsh/opencode-go-credit/daily-quota.json`, with atomic writes and recovery across Host/page restarts.
+- **Detail-card daily block.** Shows today's used amount, signed remaining / budget, an uncapped progress bar capped only visually, estimated remaining tokens at the same weighted average as the forecast, the day's split formula, the integer-percentage granularity in the selected currency, and the rebalancing rule. A red note always states when the monthly allowance updates in Beijing time to the minute; on the cycle's last day it names today's exact clock time and explains that without renewal the cycle ends then while the day still counts in full.
+- **Tests:** new `tests/daily.test.mjs` covers Beijing day boundaries, inclusive reset dates, fixed budgets, negative remaining, >100% used, next-day increases/decreases, new cycles, signed token conversion, Host persistence and restart recovery. Client regressions cover signed formatting, thresholds, all three dock representations and the red detail note. Total: 47 passing.
+
+### Notes
+
+- The official usage endpoint reports whole-number monthly percentages. Daily spend therefore moves in steps of roughly 1% of the monthly allowance on the selected model (for example about $1 on a $100 allowance), which the detail card discloses. The daily budget is an advisory planning estimate, not a separate account balance or a hard limit.
+- Tracking starts with the first successful usage observation for that model/plan. The Host keeps polling while DSH is open; if the app is closed across midnight, the change since the last observation is attributed to the next opened day. Usage before the first observation (or while fully offline) cannot be reconstructed by the plugin.
+
 ## 1.0.4 — 2026-12-22
 
 ### Fixed

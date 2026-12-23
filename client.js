@@ -38,9 +38,11 @@ window.__ModuleLoader__.load({
         'win.rolling': '5h',
         'win.weekly': 'Wk',
         'win.monthly': 'Mo',
+        'win.daily': 'Day',
         'winLong.rolling': '5-hour window',
         'winLong.weekly': 'This week',
         'winLong.monthly': 'This month',
+        'winLong.daily': 'Daily budget',
         remain: '{win} left {amount}',
         'tool.title': 'OpenCode Go equivalent credit',
         'tool.cacheRead': 'Cache-hit input {n} tokens',
@@ -53,7 +55,7 @@ window.__ModuleLoader__.load({
         'tool.chatFxUnavailable': 'This chat — · CNY rate unavailable',
         'tool.remaining': '{win} equivalent remaining credit {amount}',
         'tool.free': '{plan} free model; plan allowance is not converted',
-        'tool.hint': 'Click for all three windows, cost details and all-session usage',
+        'tool.hint': 'Click for all three windows, the daily budget, cost details and all-session usage',
         stale: 'Update failed · last reading',
         'pair.remaining': '{win} {remaining}/{total}',
         'pair.percent': '{win} {percent}%',
@@ -63,6 +65,8 @@ window.__ModuleLoader__.load({
         'tool.remainingPair': '{win} remaining {amount} of {total} equivalent allowance',
         'tool.percentUsed': '{win} used {percent}%',
         'tool.tokensAvailable': '{win} estimated {amount} usable tokens',
+        'tool.dailyRemaining': '{win} remaining {amount} of {total} daily budget',
+        'tool.dailyTokens': '{win} estimated remaining {amount} tokens',
         'tool.tokensUnavailable': 'Usable-token estimate unavailable',
         'tool.stale': 'Update failed; showing the last reading',
         'code.fx_unavailable': 'Exchange rate unavailable',
@@ -129,6 +133,15 @@ window.__ModuleLoader__.load({
         'panel.pricePeak': 'Peak multipliers and context tiers are applied per request when they match.',
         'panel.priceNoWrite': 'This model has no separate cache-write charge in its Go rate card: uncached input is billed at the ordinary input rate.',
         'panel.priceNo': 'No tariff metadata for this model.',
+        'panel.dailyTitle': 'Daily budget',
+        'panel.dailyUsed': 'Used today {amount}',
+        'panel.dailyTokens': 'Est. remaining {tokens} tokens',
+        'panel.dailyBudget': 'Today\'s budget {budget} = remaining monthly credit {remaining} ÷ {days} days left.',
+        'panel.dailyReset': 'Monthly allowance updates at {time} (Beijing time, to the minute).',
+        'panel.dailyResetToday': 'Last day of this cycle: the monthly allowance updates today at {time} (Beijing time, to the minute). Without renewal, this cycle\'s service ends then; today still counts as a full budget day.',
+        'panel.dailyRule': 'Days run 00:00–24:00 Beijing time; today and the reset date each count as a whole day. Today\'s budget stays fixed. Overspending only adds a red warning and never stops service: remaining may be negative and used may exceed 100%. Tomorrow is rebalanced as the then-remaining monthly credit ÷ days left — higher after underspending, lower after overspending.',
+        'panel.dailyGranularity': 'Official usage is rounded to whole percentages, so today\'s used amount changes in steps of about {step} on this plan.',
+        'panel.dailyUnavailable': 'Daily budget unavailable: the official usage response has no usable monthly reset time yet.',
         'panel.modelLine': 'Cache {cache} · Uncached {uncached} · Output {output}',
         'panel.groupWidths': '5-hour {rolling} · Week {weekly} · Month {monthly} of the monthly allowance',
         'unit.min': '{n}m',
@@ -138,11 +151,11 @@ window.__ModuleLoader__.load({
         'settings.title': 'OpenCode Go equivalent credit',
         'settings.groupDisplay': 'Composer dock',
         'settings.modeLabel': 'Displayed window',
-        'settings.modeDesc': 'Choose which remaining equivalent credit appears under the composer. Click the dock reading to inspect all three windows.',
+        'settings.modeDesc': 'Choose how quota appears under the composer. Click the dock reading to inspect all three windows, the daily budget and cost details.',
         'settings.modeFive': '5-hour only',
         'settings.modeWeekMonth': 'Week + month',
         'settings.displayLabel': 'Dock display',
-        'settings.displayDesc': 'Choose one of three views: remaining amount / total (only this view offers currency), used percentage, or estimated usable tokens from all local history. Click the dock to open full details.',
+        'settings.displayDesc': 'Choose one of three views: remaining amount / total (only this view offers currency), used percentage, or estimated usable tokens from all local history. The advisory daily budget follows the same selected view. Click the dock to open full details.',
         'settings.displayAmount': 'Remaining / total',
         'settings.displayPercent': 'Used percent',
         'settings.displayTokens': 'Usable tokens',
@@ -167,7 +180,7 @@ window.__ModuleLoader__.load({
         'settings.modelLoading': 'Reading the Go model catalogue…',
         'settings.modelUnavailable': 'Model catalogue unavailable. Reopen Settings to retry.',
         'settings.modelSavedUnknown': '{id} (not in catalogue)',
-        'settings.foot': 'Display preferences are stored in the current browser. Equivalent amounts come from official percentages rounded to whole numbers; usable tokens are a forward-looking estimate from historical token mix and base catalogue prices, not a guaranteed quota.',
+        'settings.foot': 'Display preferences are stored in the current browser. Equivalent amounts come from official percentages rounded to whole numbers; usable tokens are a forward-looking estimate from historical token mix and base catalogue prices, not a guaranteed quota. The daily budget is an advisory plan split from the rounded monthly reading: overspending only turns the warning red and is never enforced.',
         'settings.statsTitle': 'Session token statistics',
         'settings.statsDesc': 'Only paid Go models with effective usage are listed, one row per model. Changes here update the detail card and all-model totals immediately. Models that disappear from the live catalogue are marked “Offline” in red: their history is kept and still included by default until you exclude or delete it. Deleted statistics stay removed even though DSH logs are untouched; only usage after deletion accumulates again.',
         'offlineBadge': 'Offline',
@@ -243,9 +256,11 @@ window.__ModuleLoader__.load({
         'win.rolling': '5h',
         'win.weekly': '周',
         'win.monthly': '月',
+        'win.daily': '日',
         'winLong.rolling': '5 小时',
         'winLong.weekly': '本周',
         'winLong.monthly': '本月',
+        'winLong.daily': '日额度',
         remain: '{win}剩 {amount}',
         'tool.title': 'OpenCode Go 等效余额',
         'tool.cacheRead': '缓存命中输入 {n} tokens',
@@ -258,7 +273,7 @@ window.__ModuleLoader__.load({
         'tool.chatFxUnavailable': '本对话 — · 汇率暂不可用',
         'tool.remaining': '{win}等效剩余充值金额 {amount}',
         'tool.free': '{plan} 免费模型，不折算套餐额度',
-        'tool.hint': '点击查看三个窗口、费用与全部会话用量明细',
+        'tool.hint': '点击查看三窗口、日额度、费用与全部会话用量明细',
         stale: '更新失败·上次读数',
         'pair.remaining': '{win} {remaining}/{total}',
         'pair.percent': '{win} {percent}%',
@@ -268,6 +283,8 @@ window.__ModuleLoader__.load({
         'tool.remainingPair': '{win}剩余 {amount}，总额 {total}',
         'tool.percentUsed': '{win}已用 {percent}%',
         'tool.tokensAvailable': '{win}估算可用 {amount} tokens',
+        'tool.dailyRemaining': '{win}剩余 {amount}，当日预算 {total}',
+        'tool.dailyTokens': '{win}预计剩余 {amount} tokens',
         'tool.tokensUnavailable': '暂无足够历史估算可用 token',
         'tool.stale': '更新失败，显示上次读数',
         'code.fx_unavailable': '汇率不可用',
@@ -334,6 +351,15 @@ window.__ModuleLoader__.load({
         'panel.pricePeak': '逐请求匹配时段倍率与上下文档位后计价。',
         'panel.priceNoWrite': '该模型的 Go 价目没有单独的缓存写收费：未命中输入按普通输入价计，不另收缓存写费。',
         'panel.priceNo': '暂无该模型的价目信息。',
+        'panel.dailyTitle': '日额度',
+        'panel.dailyUsed': '今日已用 {amount}',
+        'panel.dailyTokens': '预计剩余 {tokens} tokens',
+        'panel.dailyBudget': '今日预算 {budget} = 剩余月额度 {remaining} ÷ 剩余 {days} 天。',
+        'panel.dailyReset': '月额度将于 {time} 更新（北京时间，精确到分钟）。',
+        'panel.dailyResetToday': '今天为本周期最后一天：月额度将于今天 {time} 更新（北京时间，精确到分钟）；不续约时本周期服务届时结束，但今天仍按一整天计划。',
+        'panel.dailyRule': '按北京时间 00:00–24:00 计日，今天与更新日都算一整天。当日预算当天固定；用超只标红、不终止服务，剩余可为负、已用百分比可超过 100%。次日按当时剩余月额度 ÷ 剩余天数重新均分：昨天省下则明天增多，昨天用超则明天减少。',
+        'panel.dailyGranularity': '官方用量按整数百分比四舍五入，因此本模型今日已用金额大约每 {step} 跳动一次。',
+        'panel.dailyUnavailable': '日额度暂不可用：官方 usage 尚未提供有效的月额度重置时间。',
         'panel.modelLine': '缓存 {cache} · 非缓存 {uncached} · 输出 {output}',
         'panel.groupWidths': '5 小时占月额度 {rolling} · 周占 {weekly} · 月占 {monthly}',
         'unit.min': '{n} 分钟',
@@ -343,11 +369,11 @@ window.__ModuleLoader__.load({
         'settings.title': 'OpenCode Go 等效余额',
         'settings.groupDisplay': '输入框底栏',
         'settings.modeLabel': '显示窗口',
-        'settings.modeDesc': '选择输入框下方显示哪组剩余等效充值金额；点击底栏读数仍可查看全部三个窗口。',
+        'settings.modeDesc': '选择输入框下方如何显示额度；点击底栏读数可查看三窗口、日额度与费用明细。',
         'settings.modeFive': '仅 5 小时',
         'settings.modeWeekMonth': '周 + 月',
         'settings.displayLabel': '底栏显示',
-        'settings.displayDesc': '三种显示方式任选其一：剩余金额 / 总金额（仅此方式可选货币）、已用百分比、或按本机全部历史估算的可用 token。点击底栏可查看完整明细。',
+        'settings.displayDesc': '三种显示方式任选其一：剩余金额 / 总金额（仅此方式可选货币）、已用百分比、或按本机全部历史估算的可用 token。建议性的日额度也跟随同一显示方式。点击底栏可查看完整明细。',
         'settings.displayAmount': '剩余金额 / 总金额',
         'settings.displayPercent': '已用百分比',
         'settings.displayTokens': '可用 token',
@@ -372,7 +398,7 @@ window.__ModuleLoader__.load({
         'settings.modelLoading': '正在读取 Go 模型列表…',
         'settings.modelUnavailable': '模型目录暂不可用，重新打开设置可重试。',
         'settings.modelSavedUnknown': '{id}（不在当前目录）',
-        'settings.foot': '显示偏好保存在当前浏览器。等效金额基于官方按整数四舍五入的百分比估算；可用 token 是按历史 token 构成与目录基础单价推算的前瞻估计，不是保证额度。',
+        'settings.foot': '显示偏好保存在当前浏览器。等效金额基于官方按整数四舍五入的百分比估算；可用 token 是按历史 token 构成与目录基础单价推算的前瞻估计，不是保证额度。日额度是依据四舍五入后的月用量拆分出的建议计划：用超只标红警告，绝不强制终止。',
         'settings.statsTitle': '会话 Token 统计',
         'settings.statsDesc': '只列出实际有有效用量的 Go 付费模型，一行一个模型。这里的修改会立即同步到详情卡与全模型合计。已不在当前目录中的模型会用红字标记「已下线」：历史统计默认保留并继续计入合计，仍可在此排除或手动删除。删除后即使 DSH 原始日志仍在，也不再计入；只有删除之后新产生的用量会重新累计。',
         'offlineBadge': '已下线',
@@ -573,16 +599,33 @@ window.__ModuleLoader__.load({
       return '$' + n.toFixed(2);
     }
 
-    /** G / M / K auto-unit token magnitude: at most two decimals, trailing zeros trimmed. */
+    /** Signed two-decimal amount for budgets that may be overspent; negative values keep the sign outside the symbol. */
+    function formatSignedMoney(amount, currency = 'usd', fx = null) {
+      if (!Number.isFinite(amount)) return '—';
+      const negative = amount < 0;
+      const n = convertFromUsd(Math.abs(amount), currency, fx);
+      if (!Number.isFinite(n)) return '—';
+      if (currency === 'cny') {
+        const rounded = roundCny(n, 2);
+        return (negative && rounded !== 0 ? '-' : '') + '￥' + rounded.toFixed(2);
+      }
+      const text = '$' + n.toFixed(2);
+      return negative && text !== '$0.00' ? '-' + text : text;
+    }
+
+    /** G / M / K auto-unit token magnitude, signed so an overspent daily budget can show e.g. -98M. */
     function formatTokenMagnitude(tokens) {
       if (!Number.isFinite(tokens)) return '—';
-      const n = Math.max(0, tokens);
+      const negative = tokens < 0;
+      const n = Math.abs(tokens);
       const trim = (value) => value.toFixed(2).replace(/\.?0+$/, '');
+      let text;
       // Carry values that round up to 1000 into the next larger unit.
-      if (n >= 999.995e6) return trim(n / 1e9) + 'G';
-      if (n >= 999.995e3) return trim(n / 1e6) + 'M';
-      if (n >= 1e3) return trim(n / 1e3) + 'K';
-      return String(Math.round(n));
+      if (n >= 999.995e6) text = trim(n / 1e9) + 'G';
+      else if (n >= 999.995e3) text = trim(n / 1e6) + 'M';
+      else if (n >= 1e3) text = trim(n / 1e3) + 'K';
+      else text = String(Math.round(n));
+      return negative && text !== '0' ? '-' + text : text;
     }
 
     function formatBeijingTime(ms) {
@@ -592,6 +635,11 @@ window.__ModuleLoader__.load({
       } catch {
         return new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
       }
+    }
+
+    function formatBeijingClock(ms) {
+      const full = formatBeijingTime(ms);
+      return full === '—' ? '—' : full.slice(-5);
     }
 
     function percentOf(value) {
@@ -682,6 +730,33 @@ window.__ModuleLoader__.load({
         return t('tool.chatCost', { amount: estimateLabel(conversation.cost, t, currency, fx) });
       }
       return t('tool.chatTokens', { amount: formatTokenMagnitude(totalConversationTokens(conversation.totals)) });
+    }
+
+    /**
+     * Format the daily budget for one dock view. Percentage is intentionally uncapped;
+     * amount and token representations are signed so overrun is visible, not prevented.
+     */
+    function dailyDockParts(daily, display, currency, fx, currencyReady, t) {
+      if (!daily || daily.available !== true) return null;
+      const used = Number.isFinite(daily.usedPercent) ? Math.max(0, daily.usedPercent) : 0;
+      const tone = toneOfUsed(used);
+      const win = t('win.daily');
+      if (display === 'amount') {
+        const remainingText = currencyReady ? formatSignedMoney(daily.dailyRemainingUsd, currency, fx) : '—';
+        const budgetText = currencyReady ? formatMoney(daily.dailyBudgetUsd, currency, fx) : '—';
+        return { tone, text: t('pair.remaining', { win, remaining: remainingText, total: budgetText }), aria: t('tool.dailyRemaining', { win: t('winLong.daily'), amount: remainingText, total: budgetText }) };
+      }
+      if (display === 'percent') {
+        const percentText = formatPercent(used);
+        return { tone, text: t('pair.percent', { win, percent: percentText }), aria: t('tool.percentUsed', { win: t('winLong.daily'), percent: percentText }) };
+      }
+      if (display === 'tokens') {
+        const tokens = daily.tokens?.remaining;
+        if (!Number.isFinite(tokens)) return null;
+        const amountText = formatTokenMagnitude(tokens);
+        return { tone, text: t('pair.tokens', { win, amount: amountText }), aria: t('tool.dailyTokens', { win: t('winLong.daily'), amount: amountText }) };
+      }
+      return null;
     }
 
     /** Rate rows worth showing: cache-write appears only when this model has a positive separate charge. */
@@ -1208,6 +1283,7 @@ window.__ModuleLoader__.load({
       }), [locale]);
       const planLabel = equivalent?.planLabel ?? PLANS[currentPrefs.plan];
       const conv = data?.conversation?.ok === true ? data.conversation : null;
+      const daily = data?.dailyQuota;
       // Detail money follows the same currency preference as the dock. USD catalogue values are converted for display only.
       const currency = currentPrefs.currency === 'cny' ? 'cny' : 'usd';
       const fx = data?.fx;
@@ -1218,6 +1294,7 @@ window.__ModuleLoader__.load({
       if (ready && equivalent && equivalent.free !== true && equivalent.remaining) {
         let worst = 0;
         for (const key of WINDOW_KEYS) worst = Math.max(worst, clampPercent(snapshot.windows[key].percent));
+        if (daily?.available === true && Number.isFinite(daily.usedPercent)) worst = Math.max(worst, daily.usedPercent);
         headerTone = toneOfUsed(worst);
       }
       const children = [];
@@ -1276,7 +1353,41 @@ window.__ModuleLoader__.load({
               ),
             ));
           }
-          if (equivalent.free !== true) quota.push(h('div', { key: 'formula', className: 'ogce_formula' }, t('panel.formula')));
+          if (equivalent.free !== true) {
+            if (daily?.available === true) {
+              const usedPercent = Number.isFinite(daily.usedPercent) ? Math.max(0, daily.usedPercent) : 0;
+              const tone = toneOfUsed(usedPercent);
+              const remainingText = currencyReady ? formatSignedMoney(daily.dailyRemainingUsd, currency, fx) : '—';
+              const budgetText = currencyReady ? formatMoney(daily.dailyBudgetUsd, currency, fx) : '—';
+              const usedText = currencyReady ? formatMoney(daily.dailyUsedUsd, currency, fx) : '—';
+              const monthlyRemainingText = currencyReady ? formatMoney(daily.monthlyRemainingUsd, currency, fx) : '—';
+              const resetTextDaily = daily.daysRemaining === 1
+                ? t('panel.dailyResetToday', { time: formatBeijingClock(daily.resetAtMs) })
+                : t('panel.dailyReset', { time: formatBeijingTime(daily.resetAtMs) });
+              const dailyTokenText = Number.isFinite(daily.tokens?.remaining) ? formatTokenMagnitude(daily.tokens.remaining) : null;
+              quota.push(h('div', { key: 'daily', className: 'ogce_daily', 'data-tone': tone },
+                h('div', { className: 'ogce_meterTop' },
+                  h('span', { className: 'ogce_meterName' }, t('panel.dailyTitle')),
+                  h('span', { className: 'ogce_meterUsed', 'data-tone': tone }, t('panel.used', { percent: formatPercent(usedPercent) })),
+                  h('span', { className: 'ogce_meterAmount', 'data-tone': currencyReady ? tone : 'muted' }, remainingText + '/' + budgetText),
+                ),
+                h('div', { className: 'ogce_meterBar', 'aria-hidden': true },
+                  h('span', { className: 'ogce_meterFill', 'data-tone': tone, style: { width: `${Math.min(100, Math.max(0, usedPercent))}%` } }),
+                ),
+                h('div', { className: 'ogce_meterMeta' },
+                  h('span', { key: 'used', className: 'ogce_dailyUsed' }, t('panel.dailyUsed', { amount: usedText })),
+                  dailyTokenText !== null ? h('span', { key: 'tokens', className: 'ogce_dailyTokens' }, t('panel.dailyTokens', { tokens: '≈ ' + dailyTokenText })) : null,
+                ),
+                h('div', { className: 'ogce_dailyReset', role: 'note' }, resetTextDaily),
+                currencyReady ? h('div', { key: 'budget', className: 'ogce_dailyBudget' }, t('panel.dailyBudget', { budget: budgetText, remaining: monthlyRemainingText, days: String(daily.daysRemaining) })) : null,
+                currencyReady ? h('div', { key: 'granularity', className: 'ogce_dailyFoot' }, t('panel.dailyGranularity', { step: formatMoney(daily.monthlyLimitUsd / 100, currency, fx) })) : null,
+                h('div', { key: 'rule', className: 'ogce_dailyFoot' }, t('panel.dailyRule')),
+              ));
+            } else if (daily !== undefined) {
+              quota.push(h('div', { key: 'dailyUnavailable', className: 'ogce_note' }, t('panel.dailyUnavailable')));
+            }
+            quota.push(h('div', { key: 'formula', className: 'ogce_formula' }, t('panel.formula')));
+          }
         }
         quota.push(h('div', { key: 'planNote', className: 'ogce_note' }, t('panel.planNote')));
         if (modelInfo) {
@@ -1490,6 +1601,7 @@ window.__ModuleLoader__.load({
       const display = currentPrefs.display;
       const currency = currentPrefs.currency === 'cny' ? 'cny' : 'usd';
       const currencyReady = currency === 'usd' || (fx?.ok === true && Number.isFinite(fx.rate) && fx.rate > 0);
+      const dailyDock = equivalent && equivalent.free !== true ? dailyDockParts(data?.dailyQuota, display, currency, fx, currencyReady, t) : null;
       const conversationLabel = props.sessionId
         ? conversationUsageLabel(data?.conversation, currentPrefs, fx, t, data === null && error === null)
         : null;
@@ -1503,11 +1615,13 @@ window.__ModuleLoader__.load({
       } else if (equivalent && equivalent.free !== true && equivalent.remaining) {
         let worst = 0;
         for (const key of WINDOW_KEYS) worst = Math.max(worst, clampPercent(snapshot.windows[key].percent));
+        if (dailyDock !== null && data?.dailyQuota?.available === true && Number.isFinite(data.dailyQuota.usedPercent)) worst = Math.max(worst, data.dailyQuota.usedPercent);
         tone = toneOfUsed(worst);
       }
       if (stale && tone !== 'danger') tone = 'warn';
 
       const goParts = [h('span', { key: 'plan', className: 'ogce_plan' }, planLabel)];
+      const dailyParts = [];
       const ariaParts = [t('tool.title')];
       if (conversationLabel !== null) ariaParts.push(conversationLabel);
       if (!ready) {
@@ -1553,6 +1667,10 @@ window.__ModuleLoader__.load({
           goParts.push(h('span', { key: 'tokensUnavailable', className: 'ogce_status' }, t(reasonKey)));
           ariaParts.push(t('tool.tokensUnavailable'));
         }
+        if (dailyDock !== null) {
+          dailyParts.push(h('span', { key: 'value', className: 'ogce_equiv', 'data-tone': dailyDock.tone }, dailyDock.text));
+          ariaParts.push(dailyDock.aria);
+        }
       } else if (requestedModel && !modelInfo) {
         goParts.push(h('span', { key: 'missing', className: 'ogce_status' }, t('modelMissing')));
         ariaParts.push(planLabel, t('modelMissing'));
@@ -1584,6 +1702,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'ogce_brand' }, t('brand')),
             ),
             h('span', { key: 'go', className: 'ogce_group ogce_go' }, ...goParts),
+            dailyDock !== null ? h('span', { key: 'daily', className: 'ogce_group ogce_dailyGroup', 'data-tone': dailyDock.tone }, ...dailyParts) : null,
             conversationLabel !== null ? h('span', { key: 'chatUsage', className: 'ogce_group ogce_chatUsage', 'data-mode': currentPrefs.conversationDisplay }, conversationLabel) : null,
             h('svg', { className: 'ogce_chev', viewBox: '0 0 10 6', width: 8, height: 5, 'aria-hidden': true },
               h('path', { d: 'M1 5l4-4 4 4', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' })),
@@ -1683,6 +1802,14 @@ window.__ModuleLoader__.load({
 .ogce_noteSmall{margin-top:8px;font-size:11px;line-height:17px;}
 .ogce_formula{margin-top:8px;padding:6px 8px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;}
 .ogce_meter{margin-top:8px;}
+.ogce_dailyGroup[data-tone=warn] .ogce_equiv{color:var(--dsw-alias-state-warn-label);}
+.ogce_dailyGroup[data-tone=danger] .ogce_equiv{color:var(--dsw-alias-state-error-primary);}
+.ogce_daily{margin-top:8px;padding:7px 9px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);border:0.5px solid var(--dsw-alias-border-l2);}
+.ogce_daily .ogce_meterTop{gap:2px 8px;}
+.ogce_dailyUsed{font-weight:500;color:var(--dsw-alias-label-secondary);}
+.ogce_dailyReset{margin-top:4px;color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:17px;font-weight:500;}
+.ogce_dailyBudget{margin-top:3px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;}
+.ogce_dailyFoot{margin-top:3px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;}
 .ogce_meterTop{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;}
 .ogce_meterName{font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary);}
 .ogce_meterUsed{font-size:11px;line-height:17px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}
@@ -1851,7 +1978,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots'], apply,
-      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatTokenMagnitude, formatBeijingTime, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, hasUsableFx, needsFx, needsConversationFx, shouldRefreshFx, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
+      __test: { DICT, CSS, formatUSD, formatCost, formatRate, formatPercent, formatCompact, formatMoney, formatSignedMoney, formatTokenMagnitude, formatBeijingTime, formatBeijingClock, toneOfUsed, dailyDockParts, percentOf, formatRemaining, normalizePrefs, estimateLabel, requestedModelOf, hasConditionalPricing, nonCachedInputTokens, totalConversationTokens, hasUsableFx, needsFx, needsConversationFx, shouldRefreshFx, conversationUsageLabel, conversationDisplayStats, pricingDisplayCells, UsagePanel },
     };
   },
 });

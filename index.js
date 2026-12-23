@@ -16,6 +16,7 @@ import { pricingSummary } from './lib/pricing.js';
 import { analyzeConversation, buildConversationSummary } from './lib/conversation.js';
 import { summarizeGlobalUsage, computeTokenAvailability, summarizeRawModels, subtractBaseline, modelKey } from './lib/aggregate.js';
 import { fetchUsdCny, nextBeijingRefresh, nextFxRetry } from './lib/fx.js';
+import { normalizeDailyState, dailyStateKey, computeDailyQuota, sameStoredEntry, attachDailyTokens } from './lib/daily.js';
 
 const ROUTE_PATH = '/opencode-go-credit.json';
 const DEFAULT_PROVIDER = 'opencode-go';
@@ -104,6 +105,7 @@ async function readLiveEvents(ctx, sessionId) {
 /** Cordis plugin entry. */
 export function apply(ctx, config) {
   const settings = config && typeof config === 'object' ? config : {};
+  const clock = typeof settings.now === 'function' ? settings.now : () => Date.now();
   const provider = typeof settings.provider === 'string' && settings.provider.trim() !== '' ? settings.provider.trim() : DEFAULT_PROVIDER;
   const credentialRef = typeof settings.credentialRef === 'string' && settings.credentialRef.trim() !== '' ? settings.credentialRef.trim() : DEFAULT_CREDENTIAL_REF;
   const configuredBase = typeof settings.apiBaseUrl === 'string' && settings.apiBaseUrl.trim() !== '' ? settings.apiBaseUrl.trim() : DEFAULT_API_BASE;
@@ -245,6 +247,14 @@ export function apply(ctx, config) {
   let statsStateLoading;
   let statsPersistChain = Promise.resolve();
 
+  // ---- Daily budget ledger: one fixed plan per model+plan+Billing day; survives Host restarts ----
+  const dailyStateFile = typeof settings.dailyStateFile === 'string' && settings.dailyStateFile.trim() !== ''
+    ? settings.dailyStateFile.trim()
+    : join(dirname(statsStateFile), 'daily-quota.json');
+  let dailyState;
+  let dailyStateLoading;
+  let dailyPersistChain = Promise.resolve();
+
   function emptyStatsState() {
     return { version: 1, exclusions: {}, baselines: {}, offline: {}, knownModels: {}, notices: [] };
   }
@@ -350,6 +360,51 @@ export function apply(ctx, config) {
     const run = () => writeStatsState();
     statsPersistChain = statsPersistChain.then(run, run);
     return statsPersistChain;
+  }
+
+  async function loadDailyState() {
+    if (dailyState !== undefined) return dailyState;
+    if (dailyStateLoading === undefined) {
+      dailyStateLoading = (async () => {
+        try { return normalizeDailyState(JSON.parse(await readFile(dailyStateFile, 'utf8'))); }
+        catch { return normalizeDailyState(null); }
+      })();
+    }
+    dailyState = await dailyStateLoading;
+    return dailyState;
+  }
+
+  async function writeDailyState() {
+    const payload = JSON.stringify(dailyState ?? normalizeDailyState(null), null, 2);
+    const temporary = `${dailyStateFile}.${process.pid}.${randomUUID()}.tmp`;
+    await mkdir(dirname(dailyStateFile), { recursive: true });
+    try {
+      await writeFile(temporary, payload, { encoding: 'utf8' });
+      try { await rename(temporary, dailyStateFile); }
+      catch { await rm(dailyStateFile, { force: true }); await rename(temporary, dailyStateFile); }
+    } catch (error) {
+      try { await rm(temporary, { force: true }); } catch { /* best effort */ }
+      throw error;
+    }
+  }
+
+  function saveDailyState() {
+    const run = () => writeDailyState();
+    dailyPersistChain = dailyPersistChain.then(run, run);
+    return dailyPersistChain;
+  }
+
+  /** Fold the latest monthly reading into today's advisory budget. Disk failure never breaks usage polling. */
+  async function updateDailyQuota(input) {
+    const state = await loadDailyState();
+    const key = dailyStateKey(input.plan, input.modelId);
+    const previous = state.entries[key];
+    const result = computeDailyQuota(input, previous);
+    if (result.entry !== null && (result.changed || !sameStoredEntry(previous, result.entry))) {
+      state.entries[key] = result.entry;
+      try { await saveDailyState(); } catch { /* keep the in-memory daily budget */ }
+    }
+    return result.view;
   }
 
   function baselineFromRaw(raw) {
@@ -605,6 +660,8 @@ export function apply(ctx, config) {
   }
 
   async function buildPayload(url) {
+    const clockValue = Number(clock());
+    const nowMs = Number.isFinite(clockValue) ? clockValue : Date.now();
     const snapshotNow = snapshot;
     const models = snapshotNow.ok ? snapshotNow.models : [];
     const plan = normalizePlan(url.searchParams.get('plan') ?? 'go');
@@ -616,6 +673,15 @@ export function apply(ctx, config) {
     if (snapshotNow.ok && typeof modelId === 'string' && modelId.length > 0 && modelId.length <= 256) {
       selectedModel = models.find((entry) => entry.id === modelId);
       if (selectedModel !== undefined) equivalent = computeEquivalent(selectedModel, plan, snapshotNow.windows);
+    }
+    // Advisory daily budget: split this model's remaining monthly credit across whole Beijing days left.
+    let dailyQuota = null;
+    if (snapshotNow.ok && equivalent && equivalent.free !== true && equivalent.unavailable !== true && equivalent.remaining) {
+      dailyQuota = await updateDailyQuota({
+        nowMs, plan, modelId: selectedModel.id,
+        monthlyLimitUsd: equivalent.monthlyLimit, monthlyRemainingUsd: equivalent.remaining.monthly,
+        monthlyResetsAtMs: Date.parse(snapshotNow.windows?.monthly?.resetsAt ?? ''),
+      });
     }
     let conversation = null;
     if (sessionId !== undefined) {
@@ -647,7 +713,7 @@ export function apply(ctx, config) {
             provider, sessions: scan.sessions, skippedSessions: scan.skippedSessions,
             baselines: state.baselines, exclusions: state.exclusions, offlineModels: state.offline,
           });
-          if (url.searchParams.get('detail') !== '0') tokenAvailability = computeTokenAvailability(equivalent, selectedModel, globalUsage, { time: Date.now(), contextTokens });
+          if (url.searchParams.get('detail') !== '0') tokenAvailability = computeTokenAvailability(equivalent, selectedModel, globalUsage, { time: nowMs, contextTokens });
         } else {
           globalUsage = { ok: false, code: scan.code };
         }
@@ -655,12 +721,16 @@ export function apply(ctx, config) {
         globalUsage = { ok: false, code: 'sessions_read_failed' };
       }
     }
+    if (dailyQuota?.available === true && tokenAvailability?.available === true) {
+      dailyQuota = attachDailyTokens(dailyQuota, tokenAvailability.avgPricePerMillionUsd);
+    }
     return {
-      now: Date.now(),
+      now: nowMs,
       snapshot: snapshotNow,
       refreshError: refreshError ?? null,
       fx: fxView(),
       equivalent,
+      dailyQuota,
       conversation,
       globalUsage,
       tokenAvailability,
@@ -760,6 +830,7 @@ export function apply(ctx, config) {
             refreshError: null,
             fx: fxView(),
             equivalent: null,
+            dailyQuota: null,
             conversation: null,
             globalUsage: { ok: false, code: 'internal_error' },
             tokenAvailability: null,
@@ -775,3 +846,4 @@ export function apply(ctx, config) {
 }
 
 export { normalizeUsage, normalizeCatalog, computeEquivalent, buildConversationSummary, summarizeGlobalUsage, computeTokenAvailability };
+export { computeDailyQuota, attachDailyTokens, remainingBudgetDays, beijingDayStart, beijingDayKey } from './lib/daily.js';
