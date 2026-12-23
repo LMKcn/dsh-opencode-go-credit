@@ -24,6 +24,25 @@ const moduleExports = registration.factory((name) => {
   throw new Error('unexpected require ' + name);
 });
 const T = moduleExports.__test;
+const zhT = (key, params) => {
+  const template = T.DICT.zh[key] ?? key;
+  if (!params) return template;
+  return String(template).replace(/\{(\w+)\}/g, (match, name) => (Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match));
+};
+const nodesOf = (node, out = []) => {
+  if (node === null || node === undefined || typeof node !== 'object') return out;
+  if (Array.isArray(node)) { for (const child of node) nodesOf(child, out); return out; }
+  out.push(node);
+  if (Array.isArray(node.children)) for (const child of node.children) nodesOf(child, out);
+  return out;
+};
+const textOf = (node, out = []) => {
+  if (node === null || node === undefined || typeof node === 'boolean') return out;
+  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
+  if (Array.isArray(node)) { for (const child of node) textOf(child, out); return out; }
+  if (Array.isArray(node.children)) for (const child of node.children) textOf(child, out);
+  return out;
+};
 
 test('client bundle registers with the manifest id and only baseline React modules', () => {
   assert.equal(registration.id, manifest.name);
@@ -339,6 +358,98 @@ test('detail card switches every monetary unit to CNY and never falls back to US
   assert.equal(/[$￥＄¥]|USD/.test(missing), false, 'missing FX must not silently fall back to USD');
   assert.equal(missingTexts.filter((text) => text === '—').length, 8, 'three remaining amounts, three price cells, chat cost and per-model cost are hidden rather than shown in dollars');
   assert.equal(missingTexts.filter((text) => text === '窗口额度 —').length, 3, 'all three window allowances are hidden');
+});
+
+test('signed daily amounts and tokens show overrun without clamping, using the existing warning thresholds', () => {
+  const CNY = { ok: true, rate: 6.71 };
+  assert.equal(T.formatSignedMoney(12.3, 'usd', null), '$12.30');
+  assert.equal(T.formatSignedMoney(-1.5, 'usd', null), '-$1.50');
+  assert.equal(T.formatSignedMoney(-10, 'cny', CNY), '-￥67.10');
+  assert.equal(T.formatSignedMoney(0, 'cny', CNY), '￥0.00');
+  assert.equal(T.formatSignedMoney(-0.001, 'usd', null), '$0.00', 'a tiny negative that rounds to zero is not shown as minus zero');
+  assert.equal(T.formatSignedMoney(-10, 'cny', { ok: false, rate: null }), '—', 'no USD fallback in CNY mode');
+  assert.equal(T.formatSignedMoney(NaN, 'usd', null), '—');
+  // Positive token formatting is unchanged; negative values keep their sign for overspent days.
+  assert.equal(T.formatTokenMagnitude(98_000_000), '98M');
+  assert.equal(T.formatTokenMagnitude(-98_000_000), '-98M');
+  assert.equal(T.formatTokenMagnitude(-999_999_000), '-1G');
+  assert.equal(T.formatTokenMagnitude(-950), '-950');
+  assert.equal(T.formatTokenMagnitude(-0.4), '0');
+  assert.equal(T.formatTokenMagnitude(NaN), '—');
+  // Same thresholds as the existing window warnings: >=70 orange/warn, >=90 red/danger; never clamped to 100.
+  assert.equal(T.toneOfUsed(0), 'ok');
+  assert.equal(T.toneOfUsed(69.9), 'ok');
+  assert.equal(T.toneOfUsed(70), 'warn');
+  assert.equal(T.toneOfUsed(89.9), 'warn');
+  assert.equal(T.toneOfUsed(90), 'danger');
+  assert.equal(T.toneOfUsed(100), 'danger');
+  assert.equal(T.toneOfUsed(166.6), 'danger');
+  assert.equal(T.formatBeijingClock(Date.parse('2030-01-21T18:07:02+08:00')), '18:07', 'reset clock is minute precision in Beijing time');
+});
+
+test('daily dock parts cover amount, percent and token views including negative remaining and over-100% used', () => {
+  const CNY = { ok: true, rate: 6.71 };
+  const daily = {
+    available: true, usedPercent: 110, dailyBudgetUsd: 100 / 6.71, dailyUsedUsd: 110 / 6.71,
+    dailyRemainingUsd: -10 / 6.71, tokens: { remaining: -98_000_000 },
+  };
+  const amount = T.dailyDockParts(daily, 'amount', 'cny', CNY, true, zhT);
+  assert.equal(amount.text, '日 -￥10.00/￥100.00');
+  assert.equal(amount.tone, 'danger');
+  assert.equal(amount.aria, '日额度剩余 -￥10.00，当日预算 ￥100.00');
+  const usd = T.dailyDockParts({ ...daily, dailyBudgetUsd: 100, dailyRemainingUsd: -10 }, 'amount', 'usd', null, true, zhT);
+  assert.equal(usd.text, '日 -$10.00/$100.00');
+  const percent = T.dailyDockParts(daily, 'percent', 'cny', CNY, true, zhT);
+  assert.equal(percent.text, '日 110%');
+  assert.equal(percent.aria, '日额度已用 110%');
+  assert.equal(percent.tone, 'danger');
+  const tokens = T.dailyDockParts(daily, 'tokens', 'cny', CNY, true, zhT);
+  assert.equal(tokens.text, '日 -98M');
+  assert.equal(tokens.aria, '日额度预计剩余 -98M tokens');
+  assert.equal(tokens.tone, 'danger');
+  assert.equal(T.dailyDockParts({ ...daily, usedPercent: 70 }, 'percent', 'usd', null, true, zhT).tone, 'warn');
+  assert.equal(T.dailyDockParts({ ...daily, usedPercent: 90 }, 'tokens', 'usd', null, true, zhT).tone, 'danger');
+  assert.equal(T.dailyDockParts({ ...daily, usedPercent: 0 }, 'percent', 'usd', null, true, zhT).tone, 'ok');
+  assert.equal(T.dailyDockParts({ available: false, reason: 'reset_passed' }, 'percent', 'usd', null, true, zhT), null);
+  assert.equal(T.dailyDockParts({ ...daily, tokens: undefined }, 'tokens', 'cny', CNY, true, zhT), null, 'no token representation without a weighted-average estimate');
+  // Missing FX hides CNY amounts rather than falling back to dollars; it never clamps a negative daily amount.
+  const missing = T.dailyDockParts(daily, 'amount', 'cny', { ok: false, rate: null }, false, zhT);
+  assert.equal(missing.text, '日 —/—');
+  assert.equal(/[$￥]/.test(missing.text), false);
+});
+
+test('daily detail shows red minute-precision monthly reset, negative remaining, >100% used and next-day rebalancing rule', () => {
+  const resetAtMs = Date.parse('2030-01-21T18:07:02+08:00');
+  const modelInfo = { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', type: 'chat', free: false, rates: { input: 0.15, cacheRead: 0.003, cacheWrite: null, output: 0.6 }, cost: { multipliers: [], text: { input: { overrides: [] }, output: { overrides: [] } } } };
+  const equivalent = { plan: 'go', planLabel: 'Go', modelId: modelInfo.id, modelName: modelInfo.name, free: false, unavailable: false, monthlyLimit: 100, capacities: { rolling: 20, weekly: 50, monthly: 100 }, remaining: { rolling: 15, weekly: 38.5, monthly: 85 } };
+  const snapshot = { ok: true, fetchedAtMs: Date.now(), source: 'none', models: [modelInfo], windows: { rolling: { percent: 25, resetsAt: new Date(resetAtMs + 1000).toISOString() }, weekly: { percent: 23, resetsAt: new Date(resetAtMs + 1000).toISOString() }, monthly: { percent: 15, resetsAt: new Date(resetAtMs).toISOString() } } };
+  const render = (daysRemaining) => {
+    const dailyQuota = { available: true, daysRemaining, resetAtMs, monthlyLimitUsd: 100, monthlyRemainingUsd: 85, openingRemainingUsd: 90, dailyBudgetUsd: 100 / 6.71, dailyUsedUsd: 110 / 6.71, dailyRemainingUsd: -10 / 6.71, usedPercent: 110, tokens: { remaining: -98_000_000 } };
+    return T.UsagePanel({ data: { snapshot, fx: { ok: true, rate: 6.71 }, equivalent, dailyQuota, conversation: { ok: false }, globalUsage: { ok: false }, tokenAvailability: { available: false } }, loadError: null, busy: false, t: zhT, onRefresh: () => {}, panelRef: { current: null }, currentPrefs: { display: 'amount', currency: 'cny', plan: 'go', model: 'auto' }, requestedModel: modelInfo.id, modelInfo, equivalent });
+  };
+  const lastTree = render(1);
+  const lastNodes = nodesOf(lastTree);
+  const lastTexts = textOf(lastTree);
+  const dailyBox = lastNodes.find((node) => node.props?.className === 'ogce_daily');
+  assert.equal(dailyBox?.props['data-tone'], 'danger');
+  assert.ok(lastTexts.includes('日额度'));
+  assert.ok(lastTexts.includes('已用 110%'), 'used percent is shown above 100');
+  assert.ok(lastTexts.some((text) => text.includes('-￥10.00/￥100.00')), 'negative remaining and daily budget are both shown in CNY');
+  assert.ok(lastTexts.includes('今日已用 ￥110.00'));
+  assert.ok(lastTexts.includes('预计剩余 ≈ -98M tokens'));
+  const lastReset = lastNodes.find((node) => node.props?.className === 'ogce_dailyReset');
+  assert.equal(textOf(lastReset).join(''), '今天为本周期最后一天：月额度将于今天 18:07 更新（北京时间，精确到分钟）；不续约时本周期服务届时结束，但今天仍按一整天计划。');
+  assert.ok(lastTexts.includes('今日预算 ￥100.00 = 剩余月额度 ￥570.35 ÷ 剩余 1 天。'));
+  assert.ok(lastTexts.includes('官方用量按整数百分比四舍五入，因此本模型今日已用金额大约每 ￥6.71 跳动一次。'));
+  assert.ok(lastTexts.some((text) => text.includes('次日按当时剩余月额度 ÷ 剩余天数重新均分：昨天省下则明天增多，昨天用超则明天减少。')));
+  assert.ok(lastNodes.some((node) => node.props?.className === 'ogce_meterFill' && node.props['data-tone'] === 'danger' && node.props.style?.width === '100%'), 'progress bar clamps visually but keeps danger tone');
+  // Earlier days still show the red reset timestamp with its date and exact minute.
+  const normalTexts = textOf(render(9));
+  assert.ok(normalTexts.includes('月额度将于 2030-01-21 18:07 更新（北京时间，精确到分钟）。'));
+  // The stylesheet draws the reset line in the theme error colour and the overrun tones with existing warn/error tokens.
+  assert.ok(T.CSS.includes('.ogce_dailyReset{margin-top:4px;color:var(--dsw-alias-state-error-primary)'));
+  assert.ok(T.CSS.includes('.ogce_dailyGroup[data-tone=warn] .ogce_equiv{color:var(--dsw-alias-state-warn-label);}'));
+  assert.ok(T.CSS.includes('.ogce_dailyGroup[data-tone=danger] .ogce_equiv{color:var(--dsw-alias-state-error-primary);}'));
 });
 
 test('dock and settings styles are scoped, token-based and balanced', () => {
