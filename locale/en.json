@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "OpenCode Go equivalent credit",
-    "description": "Forecasts usable tokens in your OpenCode Go / Go Plus quota and converts quota value into USD or CNY. Adds an independent current-chat dock summary for total settled tokens or estimated cumulative cost, with its own USD/CNY selector and shared daily/manual FX. The current-chat estimate prices each request using its actual model, request time, peak multiplier and context tier. Settings also lets you choose plan tier and pricing model, manage per-model statistics, and retain retired models as Offline. The official API reports rounded percentages but not the plan tier; all amounts and token forecasts are estimates."
+    "description": "Forecasts usable tokens in your OpenCode Go / Go Plus quota and converts quota value into USD or CNY. Adds an advisory daily budget split from remaining monthly credit across Beijing calendar days, rebalanced from the remaining balance each day; overspending may show negative remaining or over-100% used and is never enforced. Also adds an independent current-chat dock summary for total settled tokens or estimated cumulative cost, USD/CNY quota display, per-model statistics and offline retention. The official API reports rounded percentages but not the plan tier; all amounts and token forecasts are estimates."
   }
 }
